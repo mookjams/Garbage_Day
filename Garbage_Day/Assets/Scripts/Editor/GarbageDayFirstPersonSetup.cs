@@ -62,6 +62,17 @@ namespace GarbageDay.EditorTools
             var fpCamera = GetOrAdd<CinemachineCamera>(fpGo);
             fpCamera.Target.TrackingTarget = eyeTarget;
 
+            // A script-created CinemachineCamera gets LensSettings.Default, which is
+            // FieldOfView = 40. That is fine-to-stylish in third person but genuinely
+            // bad in first person - 40 degrees reads as looking down a telescope and is
+            // a classic cause of "first person feels wrong / makes me queasy".
+            // Creating the camera via the GameObject menu would have inherited the Main
+            // Camera's 60; by script we have to set it ourselves.
+            fpCamera.Lens.FieldOfView = 70f;
+
+            // Close near plane so the world doesn't clip when you back into a wall.
+            fpCamera.Lens.NearClipPlane = 0.05f;
+
             // HardLockToTarget puts the camera exactly at the eye position, no smoothing.
             // Any damping here reads as motion sickness in first person.
             var hardLock = GetOrAdd<CinemachineHardLockToTarget>(fpGo);
