@@ -1,0 +1,86 @@
+# Normalise line endings in the repo. Working-tree endings are left to the
+# platform, so Unity on Windows and this Linux shell can both write files
+# without the whole tree showing as modified.
+* text=auto
+
+# -------------------------------------------------------------------------
+# Unity YAML — text, and diffable, because Asset Serialization is Force Text
+# -------------------------------------------------------------------------
+*.cs             text diff=csharp
+*.shader         text
+*.compute        text
+*.cginc          text
+*.hlsl           text
+*.unity          text
+*.prefab         text
+*.asset          text
+*.mat            text
+*.anim           text
+*.controller     text
+*.overrideController text
+*.physicMaterial text
+*.physicsMaterial text
+*.meta           text
+*.inputactions   text
+*.asmdef         text
+*.json           text
+*.md             text
+*.txt            text
+*.uss            text
+*.uxml           text
+
+# -------------------------------------------------------------------------
+# Binary — never try to diff or merge these
+# -------------------------------------------------------------------------
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.tga  binary
+*.tif  binary
+*.tiff binary
+*.psd  binary
+*.exr  binary
+*.hdr  binary
+*.fbx  binary
+*.obj  binary
+*.blend binary
+*.c4d  binary
+*.3ds  binary
+*.dae  binary
+*.wav  binary
+*.mp3  binary
+*.ogg  binary
+*.ttf  binary
+*.otf  binary
+*.zip  binary
+*.dll  binary
+*.pdf  binary
+
+# -------------------------------------------------------------------------
+# Git LFS — NOT enabled yet (git-lfs is not installed on this machine).
+#
+# Do this BEFORE committing real textures, FBX models or audio. Once large
+# binaries are in history, getting them out means rewriting the whole repo.
+#
+#   1. Install from https://git-lfs.com
+#   2. git lfs install
+#   3. Uncomment the block below and commit it
+#
+# *.png  filter=lfs diff=lfs merge=lfs -text
+# *.jpg  filter=lfs diff=lfs merge=lfs -text
+# *.psd  filter=lfs diff=lfs merge=lfs -text
+# *.fbx  filter=lfs diff=lfs merge=lfs -text
+# *.c4d  filter=lfs diff=lfs merge=lfs -text
+# *.wav  filter=lfs diff=lfs merge=lfs -text
+# -------------------------------------------------------------------------
+
+# -------------------------------------------------------------------------
+# Unity's smart merge tool for scenes/prefabs. Not configured yet — it only
+# matters once more than one person edits the same scene. To enable:
+#
+#   git config merge.unityyamlmerge.name "Unity SmartMerge"
+#   git config merge.unityyamlmerge.driver '"C:/Program Files/Unity/Hub/Editor/6000.5.7f1/Editor/Data/Tools/UnityYAMLMerge.exe" merge -p %O %B %A %A'
+#
+# then add: merge=unityyamlmerge to the *.unity/*.prefab/*.asset lines above.
+# -------------------------------------------------------------------------
