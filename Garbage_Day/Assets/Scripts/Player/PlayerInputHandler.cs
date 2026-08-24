@@ -19,6 +19,9 @@ namespace GarbageDay.Player
         [Header("Input")]
         [Tooltip("Assign Assets/InputSystem_Actions.inputactions")]
         [SerializeField] private InputActionAsset inputActions;
+        [Tooltip("Which action map to read. Default 'Player'.\n\n" +
+                 "Only change this if you split driving onto its own map later. The truck " +
+                 "currently reuses Player/Move, so one map covers everything.")]
         [SerializeField] private string actionMapName = "Player";
 
         /// <summary>Raw stick/WASD vector. x = strafe, y = forward. Magnitude 0..1.</summary>
@@ -50,11 +53,23 @@ namespace GarbageDay.Player
         /// </summary>
         public event Action ToggleCameraPerformed;
 
+        /// <summary>True while the throw control is held. Drives charging.</summary>
+        public bool ThrowHeld { get; private set; }
+
+        /// <summary>
+        /// Fires the moment the throw control is RELEASED, which is when a charged throw
+        /// actually launches. An event rather than a polled edge, because the release
+        /// frame is the one that must never be dropped - miss it and the player's charge
+        /// silently evaporates.
+        /// </summary>
+        public event Action ThrowReleased;
+
         private InputAction _moveAction;
         private InputAction _sprintAction;
         private InputAction _jumpAction;
         private InputAction _interactAction;
         private InputAction _toggleCameraAction;
+        private InputAction _throwAction;
         private bool _resolved;
 
         private void Awake()
@@ -78,6 +93,10 @@ namespace GarbageDay.Player
             // without the action should still run rather than hard-failing at Awake.
             _toggleCameraAction = map.FindAction("ToggleCamera", false);
 
+            // Reuses the template's Attack action - left mouse / gamepad west. No new
+            // bindings to maintain, and it's the button players already reach for.
+            _throwAction = map.FindAction("Attack", false);
+
             _resolved = true;
         }
 
@@ -98,6 +117,12 @@ namespace GarbageDay.Player
                 _toggleCameraAction.Enable();
                 _toggleCameraAction.performed += HandleToggleCameraPerformed;
             }
+
+            if (_throwAction != null)
+            {
+                _throwAction.Enable();
+                _throwAction.canceled += HandleThrowReleased;
+            }
         }
 
         private void OnDisable()
@@ -112,6 +137,14 @@ namespace GarbageDay.Player
                 _toggleCameraAction.performed -= HandleToggleCameraPerformed;
                 _toggleCameraAction.Disable();
             }
+
+            if (_throwAction != null)
+            {
+                _throwAction.canceled -= HandleThrowReleased;
+                _throwAction.Disable();
+            }
+
+            ThrowHeld = false;
 
             _moveAction.Disable();
             _sprintAction.Disable();
@@ -130,6 +163,7 @@ namespace GarbageDay.Player
 
             Move = _moveAction.ReadValue<Vector2>();
             SprintHeld = _sprintAction.IsPressed();
+            ThrowHeld = _throwAction != null && _throwAction.IsPressed();
         }
 
         private void HandleJumpPerformed(InputAction.CallbackContext _)
@@ -145,6 +179,12 @@ namespace GarbageDay.Player
         private void HandleToggleCameraPerformed(InputAction.CallbackContext _)
         {
             ToggleCameraPerformed?.Invoke();
+        }
+
+        private void HandleThrowReleased(InputAction.CallbackContext _)
+        {
+            ThrowHeld = false;
+            ThrowReleased?.Invoke();
         }
 
         /// <summary>Called by the motor once a buffered jump has actually been used.</summary>

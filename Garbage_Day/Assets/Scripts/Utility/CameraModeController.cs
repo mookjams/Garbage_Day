@@ -88,7 +88,59 @@ namespace GarbageDay.Utility
             if (playerMotor == null)
                 playerMotor = GetComponent<PlayerMotor>();
 
+            ResolveCameras();
+            ClaimCameras();
+
             Apply(startMode);
+        }
+
+        /// <summary>
+        /// Finds the two camera rigs at runtime if they weren't assigned.
+        ///
+        /// Necessary because the player needs to become a PREFAB for Netcode to spawn it,
+        /// and a prefab asset cannot hold references to objects that live in a scene -
+        /// they serialise as null. So the references have to be recoverable at startup.
+        ///
+        /// Identified by which behaviours they carry rather than by name: the
+        /// first-person rig is the one with Pan Tilt, the third-person rig the one with
+        /// Orbital Follow. Renaming a camera then can't quietly break this.
+        /// </summary>
+        private void ResolveCameras()
+        {
+            if (firstPersonCamera != null && thirdPersonCamera != null) return;
+
+            CinemachineCamera[] cameras = FindObjectsByType<CinemachineCamera>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            foreach (CinemachineCamera cam in cameras)
+            {
+                if (cam == null) continue;
+
+                if (firstPersonCamera == null && cam.GetComponent<CinemachinePanTilt>() != null)
+                    firstPersonCamera = cam;
+                else if (thirdPersonCamera == null && cam.GetComponent<CinemachineOrbitalFollow>() != null)
+                    thirdPersonCamera = cam;
+            }
+        }
+
+        /// <summary>
+        /// Points both rigs at THIS player's targets.
+        ///
+        /// Without this, a player spawned from the prefab would leave the cameras still
+        /// tracking whichever player was in the scene first - so at Stage 10 every client
+        /// would watch the same body. Claiming on Awake means whoever spawns last owns the
+        /// view, which is correct for now and becomes an IsOwner check once Netcode lands.
+        /// </summary>
+        private void ClaimCameras()
+        {
+            Transform firstPersonTarget = transform.Find("FirstPersonTarget");
+            Transform thirdPersonTarget = transform.Find("CameraTarget");
+
+            if (firstPersonCamera != null && firstPersonTarget != null)
+                firstPersonCamera.Target.TrackingTarget = firstPersonTarget;
+
+            if (thirdPersonCamera != null && thirdPersonTarget != null)
+                thirdPersonCamera.Target.TrackingTarget = thirdPersonTarget;
         }
 
         private void OnEnable()

@@ -160,6 +160,9 @@ namespace GarbageDay.Player
         private readonly Collider[] _groundHits = new Collider[8];
 
         private bool _isGrounded;
+
+        // What we're standing on, when it's a physics body rather than the world.
+        private Rigidbody _groundBody;
         private float _lastGroundedTime = float.NegativeInfinity;
 
         /// <summary>True while the ground-check sphere is overlapping ground geometry.</summary>
@@ -244,6 +247,8 @@ namespace GarbageDay.Player
                 QueryTriggerInteraction.Ignore);
 
             _isGrounded = false;
+            _groundBody = null;
+
             for (int i = 0; i < count; i++)
             {
                 Collider hit = _groundHits[i];
@@ -255,6 +260,10 @@ namespace GarbageDay.Player
                 if (hit.attachedRigidbody == _rb) continue;
 
                 _isGrounded = true;
+
+                // Remember what we're standing ON, not just that we're standing.
+                // Null for static geometry, which is the common case.
+                _groundBody = hit.attachedRigidbody;
                 break;
             }
 
@@ -269,7 +278,19 @@ namespace GarbageDay.Player
             Vector3 wishDirection = GetCameraRelativeInput();
 
             float targetSpeed = (_input.SprintHeld ? runSpeed : walkSpeed) * SpeedMultiplier;
-            Vector3 targetVelocity = wishDirection * targetSpeed;
+
+            // Movement is relative to whatever we're standing on.
+            //
+            // Without this, the clamp below drags horizontal velocity toward a WORLD
+            // target - so standing still on a moving truck means being pulled to world
+            // zero, and you slide off the back while appearing to stand perfectly still.
+            //
+            // GetPointVelocity rather than linearVelocity, because it includes the
+            // rotational component: standing near the edge of a TURNING truck, your
+            // patch of floor is moving faster than the truck's centre is.
+            Vector3 groundVelocity = GetGroundVelocity();
+
+            Vector3 targetVelocity = groundVelocity + wishDirection * targetSpeed;
 
             Vector3 currentVelocity = _rb.linearVelocity;
             Vector3 currentFlat = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
@@ -282,6 +303,23 @@ namespace GarbageDay.Player
             _rb.AddForce(velocityChange, ForceMode.VelocityChange);
 
             UpdateBodyRotation(wishDirection);
+        }
+
+        /// <summary>
+        /// Horizontal velocity of the surface underfoot. Zero on static geometry.
+        ///
+        /// Only applies while grounded - stepping off a moving truck should leave you
+        /// carrying your own momentum through the air, not still matching the truck.
+        /// </summary>
+        private Vector3 GetGroundVelocity()
+        {
+            if (!_isGrounded || _groundBody == null) return Vector3.zero;
+
+            // A kinematic platform still reports point velocity if it's moved with
+            // MovePosition, so kinematic bodies are deliberately not excluded.
+            Vector3 velocity = _groundBody.GetPointVelocity(transform.position);
+            velocity.y = 0f;   // vertical is gravity and jumping's business
+            return velocity;
         }
 
         private Vector3 GetCameraRelativeInput()
