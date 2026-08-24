@@ -27,22 +27,54 @@ namespace GarbageDay.Utility
         }
 
         [Header("Cameras")]
+        [Tooltip("The orbiting FreeLook rig. Auto-assigned to 'CM FreeLook Camera'.\n\n" +
+                 "Tune its feel on the camera object itself: Orbital Follow for the orbit " +
+                 "rings, Lens for FOV (currently 40, which gives its telephoto look).")]
         [SerializeField] private CinemachineCamera thirdPersonCamera;
+
+        [Tooltip("The eye-level rig. Auto-assigned to 'CM First Person Camera'.\n\n" +
+                 "Its FOV is 70 - noticeably wider than third person, because 40 in first " +
+                 "person reads as looking down a telescope.")]
         [SerializeField] private CinemachineCamera firstPersonCamera;
 
         [Header("Player")]
+        [Tooltip("Auto-assigned. Its TurnMode is switched every time perspective changes, " +
+                 "because first person needs the body locked to the camera and third " +
+                 "person needs it turning toward movement.")]
         [SerializeField] private PlayerMotor playerMotor;
 
-        [Tooltip("Hidden in first person - otherwise the camera sits inside the capsule mesh.")]
+        [Tooltip("The player's mesh, hidden in first person. Auto-assigned to the 'Visual' " +
+                 "child.\n\n" +
+                 "Without this you'd be looking at the inside of your own capsule. Leave " +
+                 "empty and the body stays visible in both modes, which is only useful if " +
+                 "you later build a proper first-person body with no head.")]
         [SerializeField] private GameObject playerVisual;
 
         [Header("Behaviour")]
-        [SerializeField] private Mode startMode = Mode.ThirdPerson;
+        [Tooltip("Which perspective the game starts in. Default FirstPerson.\n\n" +
+                 "First person is the primary perspective; third is the alternate you " +
+                 "toggle to with V.\n\n" +
+                 "Note the design doc still specifies third person - that's a deliberate " +
+                 "open question, not an oversight.")]
+        [SerializeField] private Mode startMode = Mode.FirstPerson;
 
-        [Tooltip("Cinemachine picks the highest-priority camera. These just need to differ.")]
+        [Tooltip("Priority given to the active camera. Default 20.\n\n" +
+                 "Cinemachine simply shows whichever camera has the highest priority. The " +
+                 "exact numbers don't matter, only that active is higher than inactive.\n\n" +
+                 "To change how fast the two blend, edit Default Blend on the " +
+                 "CinemachineBrain on Main Camera - currently 0.35s.")]
         [SerializeField] private int activePriority = 20;
+
+        [Tooltip("Priority given to the inactive camera. Default 0.\n\n" +
+                 "Must be lower than Active Priority. Both cameras keep updating while " +
+                 "inactive, which is why the third-person view is already pointing the " +
+                 "right way when you toggle back to it.")]
         [SerializeField] private int inactivePriority = 0;
 
+        [Tooltip("Logs '[Camera] FirstPerson' / '[Camera] ThirdPerson' on each toggle. " +
+                 "Default ON.\n\n" +
+                 "Useful for confirming V registered when the blend is quick enough to " +
+                 "be ambiguous.")]
         [SerializeField] private bool logModeChanges = true;
 
         private PlayerInputHandler _input;

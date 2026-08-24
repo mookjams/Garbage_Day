@@ -12,13 +12,27 @@ namespace GarbageDay.Interaction
     public class DebugInteractable : MonoBehaviour, IInteractable
     {
         [Header("Prompt")]
+        [Tooltip("Verb shown in the prompt. The UI adds the key, so 'Interact' renders " +
+                 "as 'E - Interact'.\n\n" +
+                 "Per-object, which is why the driver seat will be able to say 'Drive' " +
+                 "when empty and 'Exit' when occupied.")]
         [SerializeField] private string prompt = "Interact";
 
-        [Tooltip("Uncheck to test that CanInteract = false hides the prompt entirely.")]
+        [Tooltip("Whether this can be interacted with. Default ON.\n\n" +
+                 "Uncheck to verify that CanInteract = false hides the prompt ENTIRELY " +
+                 "rather than showing a dead one. That's how 'already emptied' and " +
+                 "'someone else is driving' will read later.")]
         [SerializeField] private bool available = true;
 
         [Header("Feedback")]
+        [Tooltip("Logs each interaction with a running count. Default ON.\n\n" +
+                 "The count is what tells you a single press registered once rather than " +
+                 "firing on every frame the key is held.")]
         [SerializeField] private bool logToConsole = true;
+
+        [Tooltip("Colour the cube toggles to when interacted with.\n\n" +
+                 "Visual confirmation so you don't have to watch the Console. Applied via " +
+                 "a MaterialPropertyBlock, so it doesn't clone the shared material.")]
         [SerializeField] private Color activeColor = new Color(0.3f, 0.9f, 0.4f);
 
         private Renderer _renderer;

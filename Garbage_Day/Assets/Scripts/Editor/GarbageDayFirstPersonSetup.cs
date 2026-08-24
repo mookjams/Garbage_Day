@@ -121,6 +121,12 @@ namespace GarbageDay.EditorTools
             so.FindProperty("firstPersonCamera").objectReferenceValue = fpCamera;
             so.FindProperty("playerMotor").objectReferenceValue = motor;
             so.FindProperty("playerVisual").objectReferenceValue = visual != null ? visual.gameObject : null;
+
+            // First person is the primary perspective now. Set explicitly rather than
+            // relying on the C# default, because a component already in the scene keeps
+            // whatever value was serialised when it was first added.
+            so.FindProperty("startMode").enumValueIndex = (int)CameraModeController.Mode.FirstPerson;
+
             so.ApplyModifiedPropertiesWithoutUndo();
 
             Selection.activeGameObject = fpGo;

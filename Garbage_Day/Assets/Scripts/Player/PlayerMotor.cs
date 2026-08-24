@@ -22,14 +22,28 @@ namespace GarbageDay.Player
     public class PlayerMotor : MonoBehaviour
     {
         [Header("Speed")]
+        [Tooltip("Default movement speed in metres per second. Default 4.5.\n\n" +
+                 "Higher = brisker, arcade-like. Lower = heavier, more deliberate.\n" +
+                 "For reference: real walking is about 1.4, jogging about 3.")]
         [SerializeField] private float walkSpeed = 4.5f;
+
+        [Tooltip("Speed while holding Sprint. Default 7.5.\n\n" +
+                 "Keep it around 1.5-2x walk speed. Much more and the street feels tiny; " +
+                 "much less and sprinting isn't worth pressing.")]
         [SerializeField] private float runSpeed = 7.5f;
 
-        [Tooltip("How fast the player reaches target speed, in m/s per second. " +
-                 "Higher = snappier and more arcade. Lower = heavier.")]
+        [Tooltip("How fast the player reaches target speed, in m/s per second. Default 50.\n\n" +
+                 "This is the snappiness dial, and the one most worth playing with.\n" +
+                 "Higher (80+) = near-instant, twitchy, very arcade.\n" +
+                 "Lower (20) = heavy and slidey, takes a moment to get going or stop.\n\n" +
+                 "It also doubles as slope-stick: it's what stops the frictionless capsule " +
+                 "sliding down ramps when you stand still.")]
         [SerializeField] private float acceleration = 50f;
 
-        [Tooltip("Multiplier on acceleration while airborne. 0 = no air control, 1 = full.")]
+        [Tooltip("Fraction of acceleration you keep while airborne. Default 0.35.\n\n" +
+                 "0 = no steering mid-jump, fully committed to your take-off direction.\n" +
+                 "1 = full control in the air, floaty and unrealistic.\n" +
+                 "0.3-0.4 is the usual sweet spot.")]
         [Range(0f, 1f)]
         [SerializeField] private float airControl = 0.35f;
 
@@ -49,48 +63,93 @@ namespace GarbageDay.Player
         }
 
         [Header("Turning")]
-        [Tooltip("FaceMovementDirection for third person, FaceCamera for first person. " +
-                 "CameraModeController drives this at runtime.")]
+        [Tooltip("Which way the body faces. CameraModeController overwrites this at " +
+                 "runtime when you toggle perspective, so editing it here only affects " +
+                 "the first frame.\n\n" +
+                 "FaceMovementDirection = third person: body turns toward where you're going.\n" +
+                 "FaceCamera = first person: body locks to the camera, movement becomes strafe-style.")]
         [SerializeField] private TurnModes turnMode = TurnModes.FaceMovementDirection;
 
-        [Tooltip("How quickly the body swings around to face the movement direction (third person).")]
+        [Tooltip("How quickly the body swings to face its movement direction, third " +
+                 "person only. Default 14.\n\n" +
+                 "Higher = sharper, more responsive turns.\n" +
+                 "Lower = wide, drifting turns like a heavy character.\n" +
+                 "Below about 6 it starts to look like the body is on ice.")]
         [SerializeField] private float turnSharpness = 14f;
 
-        [Tooltip("How tightly the body tracks the camera in first person. Wants to be high - " +
-                 "any lag between looking and the body following reads as broken in first person.")]
+        [Tooltip("How tightly the body tracks the camera in first person. Default 40.\n\n" +
+                 "Wants to be high. Any visible lag between looking and the body following " +
+                 "reads as broken in first person, because your movement direction stops " +
+                 "matching your view.\n" +
+                 "Below about 20 you'll feel it fighting you.")]
         [SerializeField] private float firstPersonTurnSharpness = 40f;
 
         [Header("Jump")]
-        [Tooltip("Peak jump height in metres. Jump velocity is derived from this.")]
+        [Tooltip("Peak jump height in metres. Default 1.3.\n\n" +
+                 "This is real height, not an arbitrary force: the launch velocity is " +
+                 "calculated from it. That means changing Extra Gravity below will NOT " +
+                 "break your jump height, which is the usual trap.")]
         [SerializeField] private float jumpHeight = 1.3f;
 
-        [Tooltip("Gravity added on top of Physics.gravity. Makes the jump arc snappier " +
-                 "than real-world gravity, which feels sluggish in a game.")]
+        [Tooltip("Extra gravity on top of Unity's -9.81. Default 22.\n\n" +
+                 "This is the floatiness dial.\n" +
+                 "Higher = faster fall, snappier and more arcade.\n" +
+                 "Lower = hangs in the air, moon-like.\n" +
+                 "Set to 0 for real-world gravity, which feels sluggish in a game.")]
         [SerializeField] private float extraGravity = 22f;
 
-        [Tooltip("Grace period after walking off a ledge during which a jump still works.")]
+        [Tooltip("Grace period after walking off a ledge where a jump still works, in " +
+                 "seconds. Default 0.12.\n\n" +
+                 "Players consistently press jump slightly too late. This forgives that, " +
+                 "and they never notice it exists - they just think the controls feel good.\n" +
+                 "Above ~0.25 it starts to look like jumping off thin air.")]
         [SerializeField] private float coyoteTime = 0.12f;
 
-        [Tooltip("How early a jump press is remembered before landing.")]
+        [Tooltip("How early a jump press is remembered before you land, in seconds. " +
+                 "Default 0.12.\n\n" +
+                 "The mirror of Coyote Time: forgives pressing jump slightly too early " +
+                 "while still falling, instead of swallowing the input.")]
         [SerializeField] private float jumpBufferTime = 0.12f;
 
         [Header("Ground Check")]
-        [Tooltip("Which layers count as ground. Must NOT include the Player layer.")]
+        [Tooltip("Which layers count as ground.\n\n" +
+                 "Should exclude the Player layer. The code also filters out the player's " +
+                 "own collider as a backstop, because a self-detecting ground check reports " +
+                 "permanently grounded and gives you infinite jumps.")]
         [SerializeField] private LayerMask groundLayers = ~0;
 
+        [Tooltip("Radius of the ground-check sphere at the feet. Default 0.3.\n\n" +
+                 "Keep it slightly SMALLER than the capsule radius (0.32), or you'll " +
+                 "register as grounded while merely brushing a wall - and be able to jump " +
+                 "up it. Select the Player while playing to see this sphere: green when " +
+                 "grounded, red when airborne.")]
         [SerializeField] private float groundCheckRadius = 0.3f;
 
-        [Tooltip("Height above the capsule base to centre the ground-check sphere.")]
+        [Tooltip("Height above the capsule base to centre the ground-check sphere. " +
+                 "Default 0.2.\n\n" +
+                 "With radius 0.3 this reaches 0.1 below the feet - the tolerance that lets " +
+                 "you stay grounded over small bumps and stair edges.\n" +
+                 "Raise it and you'll detect ground you aren't touching; lower it and you'll " +
+                 "flicker airborne on rough surfaces.")]
         [SerializeField] private float groundCheckHeight = 0.2f;
 
         [Header("References")]
-        [Tooltip("Leave empty to use Camera.main. Movement is relative to this transform.")]
+        [Tooltip("The transform movement is relative to. Leave EMPTY and it finds " +
+                 "Camera.main automatically, which is what you want.\n\n" +
+                 "Only set this by hand if you deliberately want movement relative to " +
+                 "something other than the active camera.")]
         [SerializeField] private Transform cameraTransform;
 
-        [Tooltip("Optional. Leave empty and a zero-friction material is created automatically.")]
+        [Tooltip("Zero-friction physics material for the capsule. Leave EMPTY - one is " +
+                 "created automatically at startup.\n\n" +
+                 "Without zero friction the capsule grabs onto walls and refuses to slide " +
+                 "along them, which feels like getting stuck on nothing.")]
         [SerializeField] private PhysicsMaterial frictionlessMaterial;
 
         [Header("Debug")]
+        [Tooltip("Draws the ground-check sphere in the Scene view when the Player is " +
+                 "selected. Green = grounded, red = airborne.\n\n" +
+                 "The fastest way to diagnose 'why can't I jump' or 'why can I jump forever'.")]
         [SerializeField] private bool drawGroundCheckGizmo = true;
 
         private Rigidbody _rb;
@@ -105,6 +164,13 @@ namespace GarbageDay.Player
 
         /// <summary>True while the ground-check sphere is overlapping ground geometry.</summary>
         public bool IsGrounded => _isGrounded;
+
+        /// <summary>
+        /// Scales walk and run speed. PlayerCarry drops this while a bin is held so
+        /// hauling costs you something. The motor deliberately doesn't know what a bin
+        /// is - it just multiplies.
+        /// </summary>
+        public float SpeedMultiplier { get; set; } = 1f;
 
         /// <summary>
         /// Swapped at runtime by CameraModeController when the player toggles perspective.
@@ -202,7 +268,7 @@ namespace GarbageDay.Player
         {
             Vector3 wishDirection = GetCameraRelativeInput();
 
-            float targetSpeed = _input.SprintHeld ? runSpeed : walkSpeed;
+            float targetSpeed = (_input.SprintHeld ? runSpeed : walkSpeed) * SpeedMultiplier;
             Vector3 targetVelocity = wishDirection * targetSpeed;
 
             Vector3 currentVelocity = _rb.linearVelocity;

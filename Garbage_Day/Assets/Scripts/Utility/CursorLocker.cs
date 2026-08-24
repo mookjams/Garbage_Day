@@ -13,6 +13,12 @@ namespace GarbageDay.Utility
     /// </summary>
     public class CursorLocker : MonoBehaviour
     {
+        [Tooltip("Lock and hide the cursor as soon as the game starts. Default ON.\n\n" +
+                 "Needed for mouse-look to work at all. Press Escape while playing to " +
+                 "release the cursor and get back to the Editor; left-click the Game view " +
+                 "to re-capture it.\n\n" +
+                 "Turn OFF only if you're debugging something that needs the cursor free " +
+                 "from the first frame.")]
         [SerializeField] private bool lockOnStart = true;
 
         private void Start()

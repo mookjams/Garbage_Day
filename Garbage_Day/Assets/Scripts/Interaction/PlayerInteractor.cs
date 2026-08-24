@@ -20,21 +20,39 @@ namespace GarbageDay.Interaction
     public class PlayerInteractor : MonoBehaviour
     {
         [Header("Detection")]
-        [Tooltip("How far the player can reach, measured from the player - not the camera.")]
+        [Tooltip("How far you can reach, in metres, measured from the PLAYER - not the " +
+                 "camera. Default 2.5.\n\n" +
+                 "Higher = grab things from further away, feels magical past ~4.\n" +
+                 "Lower = must be right on top of things, fiddly below ~1.5.\n\n" +
+                 "Measured from the player deliberately: the camera sits several metres " +
+                 "behind you in third person, so cast distance would be meaningless.\n" +
+                 "Shown as a yellow sphere when the Player is selected.")]
         [SerializeField] private float interactRange = 2.5f;
 
-        [Tooltip("Thickness of the aim cast. Bigger = more forgiving aim, but easier to " +
-                 "grab the wrong thing when two bins are side by side.")]
+        [Tooltip("Thickness of the aim cast, in metres. Default 0.22.\n\n" +
+                 "Higher = forgiving aim, you don't have to be precise.\n" +
+                 "Lower = pinpoint, but frustrating with a moving camera.\n\n" +
+                 "The cost of raising it: with bins side by side at the kerb you'll start " +
+                 "grabbing the wrong one.")]
         [SerializeField] private float castRadius = 0.22f;
 
-        [Tooltip("Which layers can hold interactables. Should exclude the Player layer.")]
+        [Tooltip("Which layers can contain interactable objects.\n\n" +
+                 "Should exclude the Player layer, or you'll target yourself. The code " +
+                 "also skips anything parented under the player as a backstop.")]
         [SerializeField] private LayerMask interactableLayers = ~0;
 
         [Header("References")]
-        [Tooltip("Leave empty to use Camera.main.")]
+        [Tooltip("Where the aim ray starts. Leave EMPTY to use Camera.main, which is " +
+                 "what you want.\n\n" +
+                 "Casting from the camera means 'look at it and press E' works even while " +
+                 "sprinting past, because in third person your body faces where you're " +
+                 "moving, not where you're looking.")]
         [SerializeField] private Transform cameraTransform;
 
         [Header("Debug")]
+        [Tooltip("Logs to the Console every time the aimed-at object changes. Default OFF.\n\n" +
+                 "Turn on when a prompt isn't appearing and you need to know whether the " +
+                 "cast is missing entirely or CanInteract is returning false. Very noisy.")]
         [SerializeField] private bool logTargetChanges;
 
         private PlayerInputHandler _input;
