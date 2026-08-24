@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace GarbageDay.Bins
@@ -65,6 +66,14 @@ namespace GarbageDay.Bins
         /// <summary>True while this marker's bin is sitting in its slot.</summary>
         public bool BinIsHome { get; private set; }
 
+        /// <summary>
+        /// Raised whenever BinIsHome flips, passing this marker.
+        ///
+        /// RouteManager listens to this rather than polling every bin every frame - a bin
+        /// only arrives or leaves a handful of times per route.
+        /// </summary>
+        public event Action<BinHomeMarker> HomeStateChanged;
+
         /// <summary>The bin this slot belongs to. Null if never assigned.</summary>
         public GarbageBin Bin => bin;
 
@@ -83,7 +92,13 @@ namespace GarbageDay.Bins
             if (Time.time >= _nextCheckTime)
             {
                 _nextCheckTime = Time.time + checkInterval;
-                BinIsHome = EvaluateHome();
+
+                bool nowHome = EvaluateHome();
+                if (nowHome != BinIsHome)
+                {
+                    BinIsHome = nowHome;
+                    HomeStateChanged?.Invoke(this);
+                }
             }
 
             Color target = BinIsHome ? homeColour : awayColour;
