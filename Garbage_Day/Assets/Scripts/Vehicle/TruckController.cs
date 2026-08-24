@@ -111,6 +111,17 @@ namespace GarbageDay.Vehicle
                  "keeps rocking after you hit something.")]
         [SerializeField] private float angularDamping = 3f;
 
+        [Tooltip("Zero-friction material for the truck's collider. Leave EMPTY - one is " +
+                 "created automatically at startup.\n\n" +
+                 "This is essential, not cosmetic. The truck is a box sliding on the road, " +
+                 "and Unity's default friction of 0.6 resists at about 5.9 m/s squared - " +
+                 "very nearly cancelling the 6 m/s squared the engine produces. With " +
+                 "default friction the truck barely creeps.\n\n" +
+                 "Real grip is faked in script instead: Grip Strength handles sideways " +
+                 "hold, Rolling Resistance handles slowing down. Both need the collider " +
+                 "itself to be slippery, or they fight the physics material.")]
+        [SerializeField] private PhysicsMaterial frictionlessMaterial;
+
         [Header("Debug")]
         [Tooltip("Draws the velocity vector and centre of mass while the truck is " +
                  "selected. Default ON.")]
@@ -138,6 +149,8 @@ namespace GarbageDay.Vehicle
             _rb.interpolation = RigidbodyInterpolation.Interpolate;
             _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 
+            ApplyFrictionlessMaterial();
+
             if (inputActions == null)
             {
                 Debug.LogError($"[{nameof(TruckController)}] No InputActionAsset assigned on " +
@@ -150,6 +163,36 @@ namespace GarbageDay.Vehicle
             _resolved = true;
 
             IsDriven = debugDriveWithoutPlayer;
+        }
+
+        /// <summary>
+        /// The truck is a box sliding on the road, not a set of wheels. Unity's default
+        /// physics material has 0.6 friction, which resists motion at about
+        /// mu * g = 5.9 m/s squared - almost exactly cancelling the engine's 6, so the
+        /// truck barely creeps however hard you press.
+        ///
+        /// Grip is simulated in script instead (ApplyGrip sideways, rolling resistance
+        /// forwards), which only works if the collider itself is slippery. Same treatment
+        /// the player capsule gets, for the same reason.
+        /// </summary>
+        private void ApplyFrictionlessMaterial()
+        {
+            var col = GetComponent<Collider>();
+            if (col == null) return;
+
+            if (frictionlessMaterial == null)
+            {
+                frictionlessMaterial = new PhysicsMaterial("Truck_Frictionless")
+                {
+                    dynamicFriction = 0f,
+                    staticFriction = 0f,
+                    bounciness = 0f,
+                    frictionCombine = PhysicsMaterialCombine.Minimum,
+                    bounceCombine = PhysicsMaterialCombine.Minimum
+                };
+            }
+
+            col.material = frictionlessMaterial;
         }
 
         private void OnEnable()

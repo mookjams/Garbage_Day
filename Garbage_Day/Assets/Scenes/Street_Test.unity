@@ -5984,6 +5984,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 774225405}
+  - component: {fileID: 774225407}
+  - component: {fileID: 774225406}
   m_Layer: 0
   m_Name: DriverSeat
   m_TagString: Untagged
@@ -6006,6 +6008,46 @@ Transform:
   m_Children: []
   m_Father: {fileID: 776525927}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &774225406
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 774225404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbcd65caeb892a44fb846a32e9e90b08, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GarbageDay.Vehicle.DriverSeat
+  truck: {fileID: 776525924}
+  seatAnchor: {fileID: 774225405}
+  exitPoint: {fileID: 2142139638}
+  firstPersonPanTilt: {fileID: 1642770281}
+  drivePrompt: Drive
+  exitPrompt: Exit
+  logEvents: 1
+--- !u!65 &774225407
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 774225404}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.3, y: 1.5, z: 1.3}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &776525923
 GameObject:
   m_ObjectHideFlags: 0
@@ -6038,7 +6080,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GarbageDay.Vehicle.TruckController
   inputActions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-  debugDriveWithoutPlayer: 1
+  debugDriveWithoutPlayer: 0
   maxSpeed: 11
   maxReverseSpeed: 4
   enginePower: 6
@@ -6050,6 +6092,7 @@ MonoBehaviour:
   centreOfMass: {x: 0, y: -0.9, z: 0}
   mass: 3500
   angularDamping: 3
+  frictionlessMaterial: {fileID: 0}
   drawDebugGizmos: 1
 --- !u!54 &776525925
 Rigidbody:
