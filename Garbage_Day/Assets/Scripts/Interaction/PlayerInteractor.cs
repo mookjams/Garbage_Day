@@ -56,6 +56,7 @@ namespace GarbageDay.Interaction
         [SerializeField] private bool logTargetChanges;
 
         private PlayerInputHandler _input;
+        private PlayerCarry _carry;
         private readonly RaycastHit[] _hits = new RaycastHit[16];
 
         /// <summary>What the player is currently aiming at, or null.</summary>
@@ -72,6 +73,7 @@ namespace GarbageDay.Interaction
         private void Awake()
         {
             _input = GetComponent<PlayerInputHandler>();
+            _carry = GetComponent<PlayerCarry>();
 
             if (cameraTransform == null && Camera.main != null)
                 cameraTransform = Camera.main.transform;
@@ -132,6 +134,17 @@ namespace GarbageDay.Interaction
             Component bestOwner = null;
             float bestDistance = float.MaxValue;
 
+            // The thing already in your hands is the target of LAST resort.
+            //
+            // Whatever you're carrying is by definition the closest interactable to the
+            // camera, so without this it always wins - and you could never aim at the
+            // truck's hopper to empty a bin, because the bin itself would be in the way
+            // showing "Drop". Held object only becomes the target when nothing else
+            // qualifies, which is exactly when you actually do want to drop it.
+            IInteractable heldFallback = null;
+            Component heldFallbackOwner = null;
+            Component heldBin = _carry != null ? _carry.Held : null;
+
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = _hits[i];
@@ -158,12 +171,25 @@ namespace GarbageDay.Interaction
 
                 if (!interactable.CanInteract(this)) continue;
 
+                if (heldBin != null && component == heldBin)
+                {
+                    heldFallback = interactable;
+                    heldFallbackOwner = component;
+                    continue;
+                }
+
                 if (hit.distance < bestDistance)
                 {
                     bestDistance = hit.distance;
                     best = interactable;
                     bestOwner = component;
                 }
+            }
+
+            if (best == null && heldFallback != null)
+            {
+                owner = heldFallbackOwner;
+                return heldFallback;
             }
 
             owner = bestOwner;
