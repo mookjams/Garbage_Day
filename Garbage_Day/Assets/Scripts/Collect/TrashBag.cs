@@ -73,6 +73,18 @@ namespace GarbageDay.Collect
                  "bag brushing the ground as you let go would split at your feet.")]
         [SerializeField] private float burstArmDelay = 0.15f;
 
+        [Tooltip("Seconds before a bag can burst AGAIN. Default 1.\n\n" +
+                 "Bursting used to be permanent - a bag split once and never again. It " +
+                 "now repeats every time the bag lands hard, so this exists only to stop " +
+                 "one tumble across the road registering as five separate bursts.\n\n" +
+                 "  0.3 = every bounce of a long tumble spills\n" +
+                 "  1   = one spill per throw  <- default\n" +
+                 "  5   = bursts feel rationed\n\n" +
+                 "How soon there's actually rubbish to spill again is a different dial - " +
+                 "that's the despawn timing on Rubbish Spawner, since a piece has to " +
+                 "vanish from the street before it can go back in the bag.")]
+        [SerializeField] private float burstCooldown = 1f;
+
         [Header("Collection")]
         [Tooltip("Verb the truck's hopper shows for a bag. The UI supplies the key.\n\n" +
                  "You'll rarely see it - a bag thrown into the hopper is taken without any " +
@@ -143,7 +155,7 @@ namespace GarbageDay.Collect
 
         private void OnCollisionEnter(Collision collision)
         {
-            if (!canBurst || _burst || _collected) return;
+            if (!canBurst || _collected) return;
 
             // A carried bag can't burst. The carry spring drags it through the world and
             // clips it off kerbs constantly; bursting on that would be maddening and has
@@ -163,13 +175,31 @@ namespace GarbageDay.Collect
         [ContextMenu("Debug: Burst")]
         public void Burst()
         {
-            if (_burst) return;
+            // The cooldown IS the guard now. _burst is only a look, not a latch - the
+            // spawner decides whether there's anything left to pour, so a bag with an
+            // empty load simply spills nothing rather than being locked out forever.
+            if (Time.time < _canBurstFrom) return;
 
+            _canBurstFrom = Time.time + Mathf.Max(0f, burstCooldown);
             _burst = true;
 
             if (fullVisual != null) fullVisual.gameObject.SetActive(false);
 
             RaiseSpilled();
+        }
+
+        /// <summary>
+        /// Rubbish went back in, so the bag stops looking split open.
+        ///
+        /// Without this a bag would spill correctly forever while permanently looking
+        /// deflated, which reads as the visual being broken rather than as a full bag.
+        /// </summary>
+        protected override void OnRubbishReloaded()
+        {
+            if (_collected) return;
+
+            _burst = false;
+            ApplyState();
         }
 
         // --- Unity ------------------------------------------------------------

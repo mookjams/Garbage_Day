@@ -162,14 +162,41 @@ namespace GarbageDay.Bins
                  "whether cleaning it up should be a mechanic.")]
         [SerializeField] private bool keepTrashForever;
 
+        [Header("Reloading")]
+        [Tooltip("Put rubbish back inside after it has vanished, so this can spill again. " +
+                 "Default ON.\n\n" +
+                 "Without it a bin or bag spills exactly once per session and every throw " +
+                 "after that is silent - the pieces have all been used up.\n\n" +
+                 "Only reloads while the thing still counts as uncollected, so an emptied " +
+                 "bin stays empty however often you knock it over.\n\n" +
+                 "Turn OFF for one spill per route, which makes the first mess feel " +
+                 "final.")]
+        [SerializeField] private bool reloadAfterSpill = true;
+
+        [Tooltip("Seconds between reload checks. Default 0.5.\n\n" +
+                 "Not a delay before reloading - a piece goes back the first check AFTER " +
+                 "it has vanished from the street. So the real wait is the despawn timing " +
+                 "above, and this just decides how often that's noticed.\n\n" +
+                 "There's no reason to test six inactive objects every frame.")]
+        [SerializeField] private float reloadCheckInterval = 0.5f;
+
         [Header("Debug")]
         [Tooltip("Material for the generated pieces. Leave empty to inherit the container's " +
                  "contents material.")]
         [SerializeField] private Material pieceMaterial;
 
         private TrashPiece[] _pieces;
+
+        // Where each piece sat inside the container when it was built. Captured because
+        // Release unparents with worldPositionStays: true, which turns the piece's LOCAL
+        // position into a world one - re-parenting later without these would drop it back
+        // at a world coordinate expressed as a local offset, i.e. streets away.
+        private Vector3[] _stowPositions;
+        private Quaternion[] _stowRotations;
+
         private float _releaseStartTime = -1f;
         private int _releasedCount;
+        private float _nextReloadCheck;
 
         private void Awake()
         {
@@ -204,6 +231,12 @@ namespace GarbageDay.Bins
 
         private void Update()
         {
+            UpdatePour();
+            UpdateReload();
+        }
+
+        private void UpdatePour()
+        {
             if (_releaseStartTime < 0f) return;
 
             // Stagger the pour rather than dumping everything on one frame.
@@ -220,9 +253,47 @@ namespace GarbageDay.Bins
             if (_releasedCount >= _pieces.Length) _releaseStartTime = -1f;
         }
 
+        /// <summary>
+        /// Collects pieces that have finished despawning and puts them back inside.
+        ///
+        /// A piece is only taken back once it has DEACTIVATED itself - one still lying in
+        /// the street is left alone, because teleporting visible rubbish back into a bin
+        /// reads as a glitch rather than as a reload.
+        /// </summary>
+        private void UpdateReload()
+        {
+            if (!reloadAfterSpill) return;
+            if (_releaseStartTime >= 0f) return;          // still pouring
+            if (Time.time < _nextReloadCheck) return;
+
+            _nextReloadCheck = Time.time + Mathf.Max(0.05f, reloadCheckInterval);
+
+            // An emptied bin has nothing left to spill, whatever you do to it. A collected
+            // bag is gone. Either way, refilling would be inventing rubbish.
+            if (owner != null && owner.IsDelivered) return;
+
+            int reloaded = 0;
+
+            for (int i = 0; i < _pieces.Length; i++)
+            {
+                TrashPiece piece = _pieces[i];
+                if (piece == null) continue;
+
+                // Active means it's still out there, either lying about or mid-fade.
+                if (piece.gameObject.activeSelf) continue;
+
+                StowPiece(i);
+                reloaded++;
+            }
+
+            if (reloaded > 0 && owner != null) owner.NotifyReloaded();
+        }
+
         private void BuildPieces()
         {
             _pieces = new TrashPiece[pieceCount];
+            _stowPositions = new Vector3[pieceCount];
+            _stowRotations = new Quaternion[pieceCount];
 
             // Interior of the container, in its local space. Kept inside the walls so nothing
             // pokes through while stowed.
@@ -260,7 +331,28 @@ namespace GarbageDay.Bins
                 trash.Configure(despawnDelay, despawnFade, keepTrashForever);
 
                 _pieces[i] = trash;
+                _stowPositions[i] = piece.transform.localPosition;
+                _stowRotations[i] = piece.transform.localRotation;
             }
+        }
+
+        /// <summary>
+        /// Puts one piece back where it started, inside the container.
+        ///
+        /// The stored local transform matters: Release unparented it with
+        /// worldPositionStays: true, so its localPosition is now a world coordinate.
+        /// Re-parenting alone would leave it sitting that far from the bin.
+        /// </summary>
+        private void StowPiece(int index)
+        {
+            TrashPiece piece = _pieces[index];
+            if (piece == null) return;
+
+            piece.transform.SetParent(spawnRoot, false);
+            piece.transform.localPosition = _stowPositions[index];
+            piece.transform.localRotation = _stowRotations[index];
+
+            piece.Stow();
         }
 
         /// <summary>
@@ -411,13 +503,7 @@ namespace GarbageDay.Bins
             _releaseStartTime = -1f;
             _releasedCount = 0;
 
-            foreach (TrashPiece piece in _pieces)
-            {
-                if (piece == null) continue;
-
-                piece.transform.SetParent(spawnRoot, false);
-                piece.Stow();
-            }
+            for (int i = 0; i < _pieces.Length; i++) StowPiece(i);
         }
 
         private void ReleasePiece(TrashPiece piece)

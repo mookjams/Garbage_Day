@@ -86,6 +86,15 @@ namespace GarbageDay.Collect
         /// <summary>Reset to its starting state. Only the debug route reset does this.</summary>
         public event Action<Collectable> Restored;
 
+        /// <summary>
+        /// Rubbish has been put back inside, so this can spill again.
+        ///
+        /// Separate from Restored, which means "back to the starting state for a fresh
+        /// route". This one is smaller: the contents reloaded, nothing about collection
+        /// state changed.
+        /// </summary>
+        public event Action<Collectable> Reloaded;
+
         // --- Shared state -----------------------------------------------------
 
         /// <summary>The carry component currently holding this, or null if free.</summary>
@@ -215,6 +224,22 @@ namespace GarbageDay.Collect
         protected void RaiseSpilled() => Spilled?.Invoke(this);
 
         protected void RaiseRestored() => Restored?.Invoke(this);
+
+        /// <summary>Called by RubbishSpawner only, once it has re-stowed some rubbish.</summary>
+        internal void NotifyReloaded()
+        {
+            OnRubbishReloaded();
+            Reloaded?.Invoke(this);
+        }
+
+        /// <summary>
+        /// Hook for subclasses that show something different once they're empty.
+        ///
+        /// A bag deliberately does something here - it stops looking burst. A bin does
+        /// not: its full/empty look tracks whether it's been tipped at the truck, which
+        /// has nothing to do with how much loose rubbish is modelled inside it.
+        /// </summary>
+        protected virtual void OnRubbishReloaded() { }
 
         // --- Unity ------------------------------------------------------------
 
