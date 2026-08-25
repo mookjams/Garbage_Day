@@ -41,6 +41,28 @@ namespace GarbageDay.Bins
         [Range(0, 40)]
         [SerializeField] private int pieceCount = 12;
 
+        [Header("Where it sits inside")]
+        [Tooltip("How much of the container's interior the rubbish fills, 0 to 1. " +
+                 "Default 0.5.\n\n" +
+                 "Measured from the bin or bag's own collider, so re-modelling the " +
+                 "container moves the rubbish with it - no numbers to chase.\n\n" +
+                 "  0.3 = a tight clump at the centre, never visible\n" +
+                 "  0.5 = comfortably inside  <- default\n" +
+                 "  0.9 = pressed against the walls; pokes through anything rounded, " +
+                 "because a collider is a box and a bag is not.\n\n" +
+                 "Pieces are placed in an ELLIPSOID rather than a box, and each is inset " +
+                 "by its own corner-to-centre radius, so a long piece can't stick out " +
+                 "however it's rotated.")]
+        [Range(0.1f, 1f)]
+        [SerializeField] private float fillFraction = 0.5f;
+
+        [Tooltip("Use these half-sizes instead of measuring the container. Leave at zero " +
+                 "to measure.\n\n" +
+                 "Only needed when the collider is a poor guide to the inside - a very " +
+                 "irregular model, or a container whose collider deliberately extends past " +
+                 "its shell.")]
+        [SerializeField] private Vector3 interiorOverride = Vector3.zero;
+
         [Header("Piece shape")]
         [Tooltip("The rubbish prefabs to spawn. THIS is how you control what the rubbish " +
                  "looks like.\n\n" +
@@ -295,9 +317,7 @@ namespace GarbageDay.Bins
             _stowPositions = new Vector3[pieceCount];
             _stowRotations = new Quaternion[pieceCount];
 
-            // Interior of the container, in its local space. Kept inside the walls so nothing
-            // pokes through while stowed.
-            var extents = new Vector3(0.19f, 0.22f, 0.22f);
+            ResolveInterior(out Vector3 centre, out Vector3 extents);
 
             for (int i = 0; i < pieceCount; i++)
             {
@@ -306,14 +326,13 @@ namespace GarbageDay.Bins
                 piece.name = $"Trash_{i + 1:00}";
                 piece.transform.SetParent(spawnRoot, false);
 
-                piece.transform.localPosition = new Vector3(
-                    UnityEngine.Random.Range(-extents.x, extents.x),
-                    UnityEngine.Random.Range(-extents.y, extents.y),
-                    UnityEngine.Random.Range(-extents.z, extents.z));
+                // Scaled BEFORE it's positioned, because where a piece can safely sit
+                // depends on how big it ended up.
+                ApplyScale(piece.transform, fromPrefab, shape);
 
                 piece.transform.localRotation = UnityEngine.Random.rotation;
+                piece.transform.localPosition = PlaceInside(piece, centre, extents);
 
-                ApplyScale(piece.transform, fromPrefab, shape);
                 ApplyLook(piece, fromPrefab);
 
                 // A supplied prefab may already carry these. Reusing rather than adding
@@ -334,6 +353,83 @@ namespace GarbageDay.Bins
                 _stowPositions[i] = piece.transform.localPosition;
                 _stowRotations[i] = piece.transform.localRotation;
             }
+        }
+
+        /// <summary>
+        /// The usable space inside this container, in the spawn root's local space.
+        ///
+        /// Measured from the owner's own collider rather than hardcoded, because the old
+        /// numbers were tuned for a wheelie bin and every bag inherited them - which is
+        /// exactly why rubbish poked out of bags. Re-model the container, refit its
+        /// collider, and the rubbish follows.
+        /// </summary>
+        private void ResolveInterior(out Vector3 centre, out Vector3 extents)
+        {
+            centre = Vector3.zero;
+
+            if (interiorOverride.sqrMagnitude > 0f)
+            {
+                extents = interiorOverride;
+                return;
+            }
+
+            var box = owner != null ? owner.BodyCollider as BoxCollider : null;
+
+            if (box == null)
+            {
+                // No box to measure - fall back to the old wheelie-bin interior.
+                extents = new Vector3(0.19f, 0.22f, 0.22f);
+                return;
+            }
+
+            extents = box.size * 0.5f * fillFraction;
+
+            // The spawn root usually sits a little off the collider's middle, so centre
+            // the rubbish on the container rather than on this transform.
+            centre = spawnRoot.InverseTransformPoint(box.transform.TransformPoint(box.center));
+        }
+
+        /// <summary>
+        /// A spot inside the container that this piece fits in whatever way it's turned.
+        ///
+        /// An ellipsoid, not a box: a box distribution puts pieces in the corners, and the
+        /// corners of a collider around a rounded bag are outside the bag. Each piece is
+        /// then inset by its own corner-to-centre radius, which is the only measure that
+        /// holds under the random rotation applied above.
+        /// </summary>
+        private Vector3 PlaceInside(GameObject piece, Vector3 centre, Vector3 extents)
+        {
+            float radius = PieceRadius(piece);
+
+            Vector3 usable = new Vector3(
+                Mathf.Max(0f, extents.x - radius),
+                Mathf.Max(0f, extents.y - radius),
+                Mathf.Max(0f, extents.z - radius));
+
+            return centre + Vector3.Scale(UnityEngine.Random.insideUnitSphere, usable);
+        }
+
+        /// <summary>
+        /// The radius of the sphere this piece fits in, at its final scale.
+        ///
+        /// Corner distance rather than half-width, because the piece gets a random
+        /// rotation - half-width would be right only for the one orientation nobody gets.
+        /// </summary>
+        private static float PieceRadius(GameObject piece)
+        {
+            float radius = 0f;
+
+            foreach (MeshFilter filter in piece.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filter.sharedMesh == null) continue;
+
+                Vector3 extents = Vector3.Scale(filter.sharedMesh.bounds.extents,
+                                                filter.transform.lossyScale);
+
+                radius = Mathf.Max(radius, extents.magnitude);
+            }
+
+            return radius;
         }
 
         /// <summary>
