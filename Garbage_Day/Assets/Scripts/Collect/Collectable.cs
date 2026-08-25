@@ -46,8 +46,25 @@ namespace GarbageDay.Collect
         [Tooltip("Rotational drag. Default 2.5.\n\n" +
                  "Stops the object spinning like a top after being knocked or thrown.\n" +
                  "Higher = settles quickly, calmer.\n" +
-                 "Lower (0.5) = keeps spinning after a hit, chaotic.")]
+                 "Lower (0.5) = keeps spinning after a hit, chaotic.\n\n" +
+                 "THIS IS WHAT KILLS A TUMBLE. Drag is exponential, so it bites far harder " +
+                 "than the number suggests: over a 1.5 second throw, 3.5 leaves 0.6% of the " +
+                 "spin, 2.5 leaves 3%, but 0.4 leaves 55%. Raising Tumble Spin while this " +
+                 "is high does almost nothing - the spin is gone before the object lands.")]
         [SerializeField] private float angularDamping = 2.5f;
+
+        [Tooltip("How hard this tumbles when thrown, in radians per second. Default 6.\n\n" +
+                 "6 rad/s is a little under one full rotation per second, which reads as a " +
+                 "definite tumble without making where it lands a lottery.\n" +
+                 "  0  = flies dead straight, like it was fired\n" +
+                 "  6  = tumbles once or so before it lands  <- default\n" +
+                 "  15 = whirls; funny for bags, silly for bins\n\n" +
+                 "Applied as a velocity change, so this IS the spin in rad/s regardless of " +
+                 "mass or shape - a number you can picture rather than a torque you can't. " +
+                 "Set it per object: a light bag should whirl where a 22kg bin turns over " +
+                 "lazily.\n\n" +
+                 "Pointless on its own if Angular Damping above is high.")]
+        [SerializeField] private float tumbleSpin = 6f;
 
         [Header("Prompts")]
         [Tooltip("Verb shown when this is free. The UI supplies the key, so put only the " +
@@ -118,6 +135,15 @@ namespace GarbageDay.Collect
 
         /// <summary>Degrees this is currently leaning from upright.</summary>
         public float TiltAngle => Vector3.Angle(transform.up, Vector3.up);
+
+        /// <summary>
+        /// Spin given to this on release, in rad/s.
+        ///
+        /// Lives here rather than on PlayerCarry because how something tumbles is a
+        /// property of the thing, not of the arm that threw it. One number on the player
+        /// would mean a bin and a bag either both whirl or neither does.
+        /// </summary>
+        public float TumbleSpin => tumbleSpin;
 
         // --- The contract the truck and the route talk to ---------------------
 

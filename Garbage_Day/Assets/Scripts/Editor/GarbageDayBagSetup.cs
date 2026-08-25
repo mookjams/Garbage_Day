@@ -163,7 +163,12 @@ namespace GarbageDay.EditorTools
 
             // Low, so a bag flops and settles rather than balancing on a corner.
             bagSo.FindProperty("centreOfMass").vector3Value = new Vector3(0f, -0.14f, 0f);
-            bagSo.FindProperty("angularDamping").floatValue = 3.5f;
+            // Low on purpose. 3.5 leaves 0.6% of a throw's spin by the time the bag
+            // lands, which is why bags used to fly flat however hard they were spun.
+            bagSo.FindProperty("angularDamping").floatValue = 0.4f;
+
+            // A bag is light and floppy, so it whirls. A bin is set lower elsewhere.
+            bagSo.FindProperty("tumbleSpin").floatValue = 8f;
             bagSo.FindProperty("grabPrompt").stringValue = "Grab Bag";
 
             // TrashBag's own. Pushed explicitly rather than left to the C# defaults,

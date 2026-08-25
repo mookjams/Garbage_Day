@@ -219,10 +219,15 @@ namespace GarbageDay.Interaction
                  "wind-up entirely, at the cost of the arc being hidden behind the bin.")]
         [SerializeField] private Vector3 chargeHoldOffset = new Vector3(0.45f, -0.30f, -0.35f);
 
-        [Tooltip("Random tumble applied on release. Default 0.5.\n\n" +
-                 "A little makes a thrown bin look thrown rather than fired. Too much " +
-                 "makes landing upright a lottery, which fights the skill you're after.")]
-        [SerializeField] private float throwSpin = 0.5f;
+        [Tooltip("Scales the tumble of everything you throw. Default 1.\n\n" +
+                 "How much a given object spins is set on the OBJECT, as Tumble Spin - a " +
+                 "bag whirls, a full bin turns over lazily. This is the one dial that " +
+                 "moves all of them together.\n\n" +
+                 "  0 = nothing tumbles, everything flies dead straight\n" +
+                 "  1 = use each object's own setting  <- default\n" +
+                 "  2 = twice as chaotic across the board")]
+        [Range(0f, 3f)]
+        [SerializeField] private float spinMultiplier = 1f;
 
         [Tooltip("Seconds before a thrown bin can collide with you again. Default 0.25.\n\n" +
                  "The bin overlaps your capsule while held. Restoring collision the instant " +
@@ -471,8 +476,16 @@ namespace GarbageDay.Interaction
             // Influence now instead of being the raw ratio.
             body.AddForce(direction * (launchSpeed * mass), ForceMode.Impulse);
 
-            if (throwSpin > 0f)
-                body.AddTorque(UnityEngine.Random.insideUnitSphere * throwSpin, ForceMode.Impulse);
+            // VelocityChange, not Impulse. An impulse torque is divided by the inertia
+            // tensor, so the same number produces wildly different spin depending on an
+            // object's size and mass - the old 0.5 worked out at 30 degrees a second on a
+            // bag, a barely visible quarter turn across a whole throw. VelocityChange
+            // ignores inertia, so Tumble Spin is literally the rad/s you asked for.
+            float spin = bin.TumbleSpin * spinMultiplier;
+
+            if (spin > 0f)
+                body.AddTorque(UnityEngine.Random.insideUnitSphere * spin,
+                               ForceMode.VelocityChange);
 
             if (thrownColliders != null)
                 StartCoroutine(RestoreCollisionAfter(thrownColliders, collisionRestoreDelay));
