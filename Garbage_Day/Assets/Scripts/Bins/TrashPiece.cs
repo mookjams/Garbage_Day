@@ -16,8 +16,11 @@ namespace GarbageDay.Bins
     /// and landing in the hopper, then despawns. Active bodies are therefore bounded by
     /// how many bins are mid-tip, not by how long the route has been running.
     /// </summary>
+    // Only the rigidbody is required. The collider used to be pinned to BoxCollider,
+    // which quietly ruled out every shape except a cube: a sphere primitive arrives with
+    // a SphereCollider, RequireComponent would force a BoxCollider on top of it, and the
+    // piece would then be toggling the wrong one.
     [RequireComponent(typeof(Rigidbody))]
-    [RequireComponent(typeof(BoxCollider))]
     public class TrashPiece : MonoBehaviour
     {
         [Tooltip("Seconds after release before it starts disappearing. Default 2.\n\n" +
@@ -38,7 +41,7 @@ namespace GarbageDay.Bins
         [SerializeField] private bool keepForever;
 
         private Rigidbody _rb;
-        private BoxCollider _collider;
+        private Collider[] _colliders;
         private Vector3 _stowedScale;
         private Coroutine _despawn;
 
@@ -48,8 +51,15 @@ namespace GarbageDay.Bins
         private void Awake()
         {
             _rb = GetComponent<Rigidbody>();
-            _collider = GetComponent<BoxCollider>();
+
+            // Children included, so a prefab that puts its collider on a child mesh - or
+            // uses several - still stows and wakes correctly.
+            _colliders = GetComponentsInChildren<Collider>(true);
             _stowedScale = transform.localScale;
+
+            if (_colliders.Length == 0)
+                Debug.LogWarning($"[TrashPiece] '{name}' has no collider. It'll fall " +
+                                 "straight through the world once tipped out.", this);
 
             // Discrete, not continuous. Continuous detection on dozens of small fast
             // bodies is a real cost, and a piece of rubbish tunnelling through the floor
@@ -71,6 +81,22 @@ namespace GarbageDay.Bins
             despawnDelay = delay;
             despawnFade = fade;
             keepForever = never;
+
+            // Re-captured here, not just in Awake. A piece spawned from a prefab is
+            // scaled AFTER it exists, so the size caught during Awake is the prefab's,
+            // not this piece's - and Stow and the despawn shrink would both snap it back
+            // to the wrong size. Configure is always called once the scale is final.
+            _stowedScale = transform.localScale;
+        }
+
+        private void SetCollidersEnabled(bool value)
+        {
+            if (_colliders == null) return;
+
+            foreach (Collider c in _colliders)
+            {
+                if (c != null) c.enabled = value;
+            }
         }
 
         /// <summary>Park it: kinematic, no collider, no simulation cost.</summary>
@@ -85,7 +111,7 @@ namespace GarbageDay.Bins
             }
 
             _rb.isKinematic = true;
-            _collider.enabled = false;
+            SetCollidersEnabled(false);
 
             transform.localScale = _stowedScale;
             if (!gameObject.activeSelf) gameObject.SetActive(true);
@@ -102,7 +128,7 @@ namespace GarbageDay.Bins
 
             transform.SetParent(null, true);
 
-            _collider.enabled = true;
+            SetCollidersEnabled(true);
             _rb.isKinematic = false;
             _rb.WakeUp();
 
@@ -122,7 +148,7 @@ namespace GarbageDay.Bins
             // Stop simulating before shrinking - a shrinking collider makes the solver
             // do pointless work and can pop neighbours apart.
             _rb.isKinematic = true;
-            _collider.enabled = false;
+            SetCollidersEnabled(false);
 
             float elapsed = 0f;
             while (elapsed < despawnFade)

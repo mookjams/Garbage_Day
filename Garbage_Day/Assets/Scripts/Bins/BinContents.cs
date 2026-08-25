@@ -36,7 +36,38 @@ namespace GarbageDay.Bins
         [SerializeField] private int pieceCount = 12;
 
         [Header("Piece shape")]
-        [Tooltip("Smallest piece edge length, in metres. Default 0.09.")]
+        [Tooltip("The rubbish prefabs to spawn. THIS is how you control what the rubbish " +
+                 "looks like.\n\n" +
+                 "Setup step 21 fills this with a starter set in Assets/Prefabs/Trash. " +
+                 "Add a shape by dragging another prefab in; remove one by shrinking the " +
+                 "list. Each piece picks at random, so the mix here is the mix you see.\n\n" +
+                 "A prefab needs a mesh and a CONVEX collider, nothing else - the " +
+                 "rigidbody and despawn behaviour are added at spawn.\n\n" +
+                 "Leave EMPTY to fall back to the generated primitives below.")]
+        [SerializeField] private GameObject[] piecePrefabs;
+
+        [Tooltip("Shapes generated when Piece Prefabs is empty. Default Box, Flat, Sphere.\n\n" +
+                 "The no-art fallback, so a fresh scene still has varied rubbish. Prefabs " +
+                 "beat this whenever any are assigned.\n\n" +
+                 "Watch the colliders: Box and Flat get a BoxCollider that squashes " +
+                 "correctly, but Sphere and Capsule take their radius from the largest " +
+                 "axis - a flattened sphere still rolls like a ball.")]
+        [SerializeField] private TrashShape[] shapes = { TrashShape.Box, TrashShape.Flat, TrashShape.Sphere };
+
+        [Tooltip("Random size multiplier applied to PREFAB pieces. Default 0.85 to 1.15.\n\n" +
+                 "Multiplied against the prefab's own scale, never replacing it - the " +
+                 "proportions you modelled are yours, this only varies how big each one " +
+                 "comes out.\n\n" +
+                 "Set both to 1 for identical sizes.")]
+        [SerializeField] private Vector2 prefabScaleRange = new Vector2(0.85f, 1.15f);
+
+        [Tooltip("Use Piece Material on prefab pieces too. Default OFF.\n\n" +
+                 "Off because a prefab's own materials are usually the entire reason you " +
+                 "supplied a prefab. Turn ON to force everything to one colour.")]
+        [SerializeField] private bool overridePrefabMaterial;
+
+        [Tooltip("Smallest generated piece edge length, in metres. Default 0.09. " +
+                 "Primitives only - prefabs use Prefab Scale Range instead.")]
         [SerializeField] private float minPieceSize = 0.09f;
 
         [Tooltip("Largest piece edge length, in metres. Default 0.17.\n\n" +
@@ -48,6 +79,20 @@ namespace GarbageDay.Bins
                  "Deliberately light. Heavy debris bouncing around the hopper shoves the " +
                  "truck, and a 3.5-tonne truck being nudged by litter looks broken.")]
         [SerializeField] private float pieceMass = 0.6f;
+
+        [Tooltip("How much a generated Box or Sphere is squashed on its Y axis. " +
+                 "Default 0.55 to 1.1.\n\n" +
+                 "Stops every generated piece being a perfect cube or ball. Was hardcoded " +
+                 "at 0.6-1.1 before shapes existed.\n\n" +
+                 "Ignored by Flat, which uses Flat Thickness, and by Capsule and Cylinder, " +
+                 "which are already elongated.")]
+        [SerializeField] private Vector2 squashRange = new Vector2(0.55f, 1.1f);
+
+        [Tooltip("Thickness of Flat pieces, as a fraction of their width. Default 0.28.\n\n" +
+                 "Flattened cardboard and packets. Below about 0.1 pieces get thin enough " +
+                 "to visibly intersect each other when several land in a pile.")]
+        [Range(0.05f, 1f)]
+        [SerializeField] private float flatThickness = 0.28f;
 
         [Header("When it spills")]
         [Tooltip("Spill when the bin is knocked over. Default ON.\n\n" +
@@ -179,7 +224,8 @@ namespace GarbageDay.Bins
 
             for (int i = 0; i < pieceCount; i++)
             {
-                GameObject piece = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                GameObject piece = CreatePiece(out bool fromPrefab, out TrashShape shape);
+
                 piece.name = $"Trash_{i + 1:00}";
                 piece.transform.SetParent(stowRoot, false);
 
@@ -190,31 +236,134 @@ namespace GarbageDay.Bins
 
                 piece.transform.localRotation = UnityEngine.Random.rotation;
 
-                float size = UnityEngine.Random.Range(minPieceSize, maxPieceSize);
-                piece.transform.localScale = new Vector3(
-                    size, size * UnityEngine.Random.Range(0.6f, 1.1f), size);
+                ApplyScale(piece.transform, fromPrefab, shape);
+                ApplyLook(piece, fromPrefab);
 
-                var renderer = piece.GetComponent<Renderer>();
-                if (renderer != null)
-                {
-                    if (pieceMaterial != null) renderer.sharedMaterial = pieceMaterial;
-
-                    // Rubbish inside a bin can't cast anything meaningful, and 96 shadow
-                    // casters for objects nobody sees is pure waste.
-                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    renderer.receiveShadows = false;
-                }
-
-                var body = piece.AddComponent<Rigidbody>();
+                // A supplied prefab may already carry these. Reusing rather than adding
+                // avoids a second rigidbody, which Unity accepts and then behaves oddly with.
+                var body = piece.GetComponent<Rigidbody>();
+                if (body == null) body = piece.AddComponent<Rigidbody>();
                 body.mass = pieceMass;
 
-                TrashPiece trash = piece.AddComponent<TrashPiece>();
+                TrashPiece trash = piece.GetComponent<TrashPiece>();
+                if (trash == null) trash = piece.AddComponent<TrashPiece>();
 
-                // Pushed down here because the pieces are generated at runtime - their
-                // own inspector fields can never be reached by hand.
+                // Pushed down here because the pieces are spawned at runtime - their own
+                // inspector fields can never be reached by hand. Configure also re-reads
+                // the scale, which is why it must come after ApplyScale.
                 trash.Configure(despawnDelay, despawnFade, keepTrashForever);
 
                 _pieces[i] = trash;
+            }
+        }
+
+        /// <summary>
+        /// One piece of rubbish: a prefab if any are assigned, otherwise a primitive.
+        ///
+        /// Prefabs win whenever the list has anything in it. That ordering is the whole
+        /// point - the generated shapes exist so a scene with no art still looks like
+        /// rubbish, not as something you have to opt out of later.
+        /// </summary>
+        private GameObject CreatePiece(out bool fromPrefab, out TrashShape shape)
+        {
+            shape = TrashShape.Box;
+
+            GameObject prefab = PickPrefab();
+            if (prefab != null)
+            {
+                fromPrefab = true;
+                return Instantiate(prefab);
+            }
+
+            fromPrefab = false;
+            shape = PickShape();
+
+            return GameObject.CreatePrimitive(ToPrimitive(shape));
+        }
+
+        private GameObject PickPrefab()
+        {
+            if (piecePrefabs == null || piecePrefabs.Length == 0) return null;
+
+            // Chosen per piece, so one bin holds a mix rather than eight of one thing.
+            GameObject chosen = piecePrefabs[UnityEngine.Random.Range(0, piecePrefabs.Length)];
+
+            // A gap in the list is a half-finished edit, not a request for a primitive -
+            // say so rather than silently substituting a cube.
+            if (chosen == null)
+                Debug.LogWarning($"[BinContents] '{name}' has an empty slot in Piece " +
+                                 "Prefabs. Falling back to a generated shape.", this);
+
+            return chosen;
+        }
+
+        private TrashShape PickShape()
+        {
+            if (shapes == null || shapes.Length == 0) return TrashShape.Box;
+            return shapes[UnityEngine.Random.Range(0, shapes.Length)];
+        }
+
+        private static PrimitiveType ToPrimitive(TrashShape shape)
+        {
+            switch (shape)
+            {
+                case TrashShape.Sphere:   return PrimitiveType.Sphere;
+                case TrashShape.Capsule:  return PrimitiveType.Capsule;
+                case TrashShape.Cylinder: return PrimitiveType.Cylinder;
+
+                // Box and Flat are both cubes - they differ only in how they're scaled.
+                default:                  return PrimitiveType.Cube;
+            }
+        }
+
+        private void ApplyScale(Transform piece, bool fromPrefab, TrashShape shape)
+        {
+            if (fromPrefab)
+            {
+                // Multiplied, never overwritten. The prefab's proportions are a decision
+                // someone made; this only varies how big each copy comes out.
+                piece.localScale *= UnityEngine.Random.Range(prefabScaleRange.x, prefabScaleRange.y);
+                return;
+            }
+
+            float size = UnityEngine.Random.Range(minPieceSize, maxPieceSize);
+            piece.localScale = new Vector3(size, size * HeightFactorFor(shape), size);
+        }
+
+        private float HeightFactorFor(TrashShape shape)
+        {
+            switch (shape)
+            {
+                case TrashShape.Flat:
+                    return flatThickness;
+
+                // Unity's capsule and cylinder are 2 units tall against 1 wide, so a
+                // uniform scale makes them twice the length of a box of the same size.
+                // Trimmed so a bottle reads as a bottle rather than a fence post.
+                case TrashShape.Capsule:
+                case TrashShape.Cylinder:
+                    return 0.6f;
+
+                default:
+                    return UnityEngine.Random.Range(squashRange.x, squashRange.y);
+            }
+        }
+
+        private void ApplyLook(GameObject piece, bool fromPrefab)
+        {
+            foreach (Renderer renderer in piece.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer == null) continue;
+
+                // A prefab's own materials are usually why you supplied a prefab, so they
+                // survive unless you deliberately ask for the override.
+                if (pieceMaterial != null && (!fromPrefab || overridePrefabMaterial))
+                    renderer.sharedMaterial = pieceMaterial;
+
+                // Rubbish inside a bin can't cast anything meaningful, and 96 shadow
+                // casters for objects nobody sees is pure waste.
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
             }
         }
 

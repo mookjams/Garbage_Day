@@ -1,8 +1,10 @@
 using System.Collections.Generic;
+using Unity.Cinemachine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using GarbageDay.Bins;
+using GarbageDay.Vehicle;
 
 namespace GarbageDay.EditorTools
 {
@@ -22,12 +24,13 @@ namespace GarbageDay.EditorTools
     /// siblings with instances at their recorded positions. The generators are untouched,
     /// and this works on the street already in your scene - no rebuild required.
     ///
-    /// WHAT IS DELIBERATELY NOT PROMOTED
-    /// The truck. DriverSeat.firstPersonPanTilt points at the CM First Person Camera,
-    /// which lives outside the truck, and a prefab asset cannot hold a scene reference -
-    /// promoting it would quietly null that field. There is also exactly one truck, so a
-    /// prefab buys none of the edit-one-update-many leverage that makes this worth doing
-    /// for bins. Worth revisiting if a second vehicle ever appears.
+    /// SCENE REFERENCES ARE THE HARD PART
+    /// A prefab asset cannot store a reference to a scene object, so any such field is
+    /// nulled when the prefab is saved and has to be restored on the instance afterwards.
+    /// Two exist: BinHomeMarker.bin, and DriverSeat.firstPersonPanTilt, which points at
+    /// the CM First Person Camera outside the truck. Both are relinked below. Miss one
+    /// and the failure is silent - a marker that never turns green, or a camera that
+    /// stops following the truck through corners.
     /// </summary>
     public static class GarbageDayPrefabPromotion
     {
@@ -42,19 +45,22 @@ namespace GarbageDay.EditorTools
             int bins = Promote("GarbageBins", "Bin");
             int bags = Promote("TrashBags", "TrashBag");
             int homes = Promote("BinHomes", "BinHomeMarker");
+            int houses = Promote("Houses", "House");
 
-            // Must run AFTER both, because each marker points at a specific bin and both
-            // ends of that reference get replaced by this process.
+            bool truck = PromoteTruck();
+
+            // Must run AFTER the families above, because each marker points at a specific
+            // bin and both ends of that reference get replaced by this process.
             int relinked = RelinkMarkers();
 
             MarkDirty();
 
             Debug.Log($"[Garbage Day] Promoted to prefabs: {bins} bins, {bags} bags, " +
-                      $"{homes} home markers ({relinked} markers relinked to their bin).\n" +
-                      "Assets/Prefabs now holds Bin, TrashBag and BinHomeMarker. Edit one " +
-                      "and every instance in the street updates.\n" +
-                      "The truck is deliberately NOT a prefab - it references the first " +
-                      "person camera, which a prefab asset can't hold.\n" +
+                      $"{homes} home markers, {houses} houses" +
+                      $"{(truck ? ", the truck" : "")} " +
+                      $"({relinked} markers relinked to their bin).\n" +
+                      "Assets/Prefabs now holds every placed asset. Edit one and every " +
+                      "instance in the street updates.\n" +
                       "SAVE THE SCENE.");
         }
 
@@ -136,6 +142,76 @@ namespace GarbageDay.EditorTools
             children[0].name = names[0];
 
             return names.Count;
+        }
+
+        /// <summary>
+        /// Promotes the truck, then puts back the one reference a prefab can't keep.
+        ///
+        /// A single object, so there is no edit-one-update-many payoff here - this exists
+        /// purely so the truck can be art-directed like everything else: open the prefab,
+        /// swap the placeholder boxes for a modelled cab, done.
+        ///
+        /// DriverSeat.firstPersonPanTilt points at the CM First Person Camera, which is
+        /// not part of the truck. Saving the prefab nulls it, and nothing complains - the
+        /// symptom is the view quietly stopping following the truck through corners. So
+        /// it's captured before and restored after.
+        /// </summary>
+        private static bool PromoteTruck()
+        {
+            GameObject truck = GameObject.Find("GarbageTruck");
+            if (truck == null)
+            {
+                Debug.LogWarning("[Garbage Day] No 'GarbageTruck' in this scene - skipping.");
+                return false;
+            }
+
+            if (PrefabUtility.IsPartOfPrefabInstance(truck))
+            {
+                Debug.Log("[Garbage Day] The truck is already a prefab instance.");
+                return false;
+            }
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAssetAndConnect(
+                truck, $"{PrefabFolder}/Truck.prefab", InteractionMode.AutomatedAction,
+                out bool ok);
+
+            if (!ok || prefab == null)
+            {
+                Debug.LogError("[Garbage Day] Failed to save Truck.prefab.");
+                return false;
+            }
+
+            RelinkDriverSeat(truck);
+            return true;
+        }
+
+        /// <summary>
+        /// Re-resolves the driver seat's camera reference from the scene.
+        ///
+        /// Looked up fresh rather than cached, because the field is already null by the
+        /// time we get here - saving the prefab is what cleared it.
+        /// </summary>
+        private static void RelinkDriverSeat(GameObject truck)
+        {
+            var seat = truck.GetComponentInChildren<DriverSeat>(true);
+            if (seat == null) return;
+
+            GameObject fpCamera = GameObject.Find("CM First Person Camera");
+            CinemachinePanTilt panTilt = fpCamera != null
+                ? fpCamera.GetComponent<CinemachinePanTilt>()
+                : null;
+
+            if (panTilt == null)
+            {
+                Debug.LogWarning("[Garbage Day] No CinemachinePanTilt on 'CM First Person " +
+                                 "Camera'. Driving still works, but the view won't follow " +
+                                 "the truck through corners.", seat);
+                return;
+            }
+
+            var so = new SerializedObject(seat);
+            so.FindProperty("firstPersonPanTilt").objectReferenceValue = panTilt;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>

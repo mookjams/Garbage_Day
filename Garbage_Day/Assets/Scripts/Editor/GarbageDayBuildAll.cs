@@ -101,23 +101,28 @@ namespace GarbageDay.EditorTools
                 Step(15, "Bin lids + trash",        GarbageDayTrashSetup.AddLidsAndTrash);
                 Step(16, "Trash bags",              GarbageDayBagSetup.AddTrashBags);
 
+                // Before promotion on purpose: this assigns the rubbish list to every
+                // BinContents, and doing it first means the list is baked INTO Bin.prefab
+                // rather than surviving as an override on a single instance.
+                Step(17, "Trash piece prefabs",     GarbageDayTrashPrefabSetup.CreateTrashPrefabs);
+
                 // After every generator has had its say, so the prefabs capture the
                 // finished article - lids, rubbish and all - rather than a bare shell
                 // that later steps would then have to patch on 8 instances at a time.
-                Step(17, "Promote to prefabs",      GarbageDayPrefabPromotion.PromoteToPrefabs);
+                Step(18, "Promote to prefabs",      GarbageDayPrefabPromotion.PromoteToPrefabs);
 
                 // Saving here is not tidiness. The next step replaces the open scene,
                 // so an unsaved street would simply cease to exist.
-                Step(18, "Save Street_Test", () => SaveOpenScene(GameScenePath));
+                Step(19, "Save Street_Test", () => SaveOpenScene(GameScenePath));
 
                 // --- The menus ----------------------------------------------
-                Step(19, "Main menu scene",         GarbageDayMenuSetup.BuildMainMenuScene);
+                Step(20, "Main menu scene",         GarbageDayMenuSetup.BuildMainMenuScene);
 
                 // Back to the street, because the pause menu belongs in the GAME scene.
-                Step(20, "Reopen Street_Test", () =>
+                Step(21, "Reopen Street_Test", () =>
                     EditorSceneManager.OpenScene(GameScenePath, OpenSceneMode.Single));
 
-                Step(21, "Pause menu",              GarbageDayMenuSetup.AddPauseMenu);
+                Step(22, "Pause menu",              GarbageDayMenuSetup.AddPauseMenu);
 
                 // Dead last, whatever its menu number says, for two reasons. The prefab
                 // is a snapshot, so every component the player will ever have must
@@ -126,9 +131,9 @@ namespace GarbageDay.EditorTools
                 // saving before that would bake the old value into the prefab, and the
                 // networked players spawned from it at Stage 10 would all fight the pause
                 // menu for the Escape key.
-                Step(22, "Save player prefab",      GarbageDayStage10Prep.SavePlayerPrefab);
+                Step(23, "Save player prefab",      GarbageDayStage10Prep.SavePlayerPrefab);
 
-                Step(23, "Save Street_Test again",  () => SaveOpenScene(GameScenePath));
+                Step(24, "Save Street_Test again",  () => SaveOpenScene(GameScenePath));
             }
             finally
             {
@@ -204,6 +209,10 @@ namespace GarbageDay.EditorTools
             yield return Prefab("Bin.prefab", "run step 20");
             yield return Prefab("TrashBag.prefab", "run step 20");
             yield return Prefab("BinHomeMarker.prefab", "run step 20");
+            yield return Prefab("House.prefab", "run step 20");
+            yield return Prefab("Truck.prefab", "run step 20");
+            yield return Prefab("Trash/Trash_Box.prefab", "run step 21");
+            yield return Prefab("Trash/Trash_Bottle.prefab", "run step 21");
 
             // The point of the whole migration: the street should be instances, not 24
             // loose copies. Checked on the bins because they're the family with the most
@@ -211,6 +220,13 @@ namespace GarbageDay.EditorTools
             yield return LinkedToPrefab("Bins are prefab instances", "GarbageBins");
             yield return LinkedToPrefab("Bags are prefab instances", "TrashBags");
             yield return LinkedToPrefab("Markers are prefab instances", "BinHomes");
+            yield return LinkedToPrefab("Houses are prefab instances", "Houses");
+
+            // The truck is a single object, so it has no group to look inside.
+            GameObject truck = GameObject.Find("GarbageTruck");
+            bool truckLinked = truck != null && PrefabUtility.IsPartOfPrefabInstance(truck);
+            yield return ("Truck is a prefab instance", truckLinked,
+                          truckLinked ? "" : "still a loose object - run step 20");
 
             bool menuScene = System.IO.File.Exists(MenuScenePath);
             yield return ("MainMenu.unity", menuScene, menuScene ? "" : "run step 17");
@@ -279,7 +295,7 @@ namespace GarbageDay.EditorTools
         private static void Step(int index, string label, Action action)
         {
             EditorUtility.DisplayProgressBar("Building Garbage Day",
-                $"{index:00}  {label}", index / 23f);
+                $"{index:00}  {label}", index / 24f);
 
             try
             {
