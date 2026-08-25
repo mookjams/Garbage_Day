@@ -27,6 +27,21 @@ namespace GarbageDay.EditorTools
         private static readonly int[] HousesWithBags = { 1, 3, 4, 6 };
         private static readonly int[] BagsPerHouse = { 2, 1, 3, 2 };
 
+        /// <summary>
+        /// How many bags this step places. Derived from the table above rather than
+        /// written down twice, so Verify Scene can't disagree with reality after someone
+        /// edits the layout.
+        /// </summary>
+        public static int TotalBags
+        {
+            get
+            {
+                int total = 0;
+                foreach (int n in BagsPerHouse) total += n;
+                return total;
+            }
+        }
+
         [MenuItem("Garbage Day/Setup/19. Add Trash Bags", false, 19)]
         public static void AddTrashBags()
         {

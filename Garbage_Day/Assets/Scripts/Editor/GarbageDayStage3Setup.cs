@@ -15,7 +15,8 @@ namespace GarbageDay.EditorTools
     public static class GarbageDayStage3Setup
     {
         private const string MaterialFolder = "Assets/Materials/Prototype";
-        private const int HouseCount = 8;
+        /// <summary>Houses on the test street, and therefore bins. Read by Verify Scene.</summary>
+        public const int HouseCount = 8;
 
         [MenuItem("Garbage Day/Setup/6. Create Garbage Bins", false, 6)]
         public static void CreateBins()

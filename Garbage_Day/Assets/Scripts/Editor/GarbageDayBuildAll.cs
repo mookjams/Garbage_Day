@@ -101,18 +101,23 @@ namespace GarbageDay.EditorTools
                 Step(15, "Bin lids + trash",        GarbageDayTrashSetup.AddLidsAndTrash);
                 Step(16, "Trash bags",              GarbageDayBagSetup.AddTrashBags);
 
+                // After every generator has had its say, so the prefabs capture the
+                // finished article - lids, rubbish and all - rather than a bare shell
+                // that later steps would then have to patch on 8 instances at a time.
+                Step(17, "Promote to prefabs",      GarbageDayPrefabPromotion.PromoteToPrefabs);
+
                 // Saving here is not tidiness. The next step replaces the open scene,
                 // so an unsaved street would simply cease to exist.
-                Step(17, "Save Street_Test", () => SaveOpenScene(GameScenePath));
+                Step(18, "Save Street_Test", () => SaveOpenScene(GameScenePath));
 
                 // --- The menus ----------------------------------------------
-                Step(18, "Main menu scene",         GarbageDayMenuSetup.BuildMainMenuScene);
+                Step(19, "Main menu scene",         GarbageDayMenuSetup.BuildMainMenuScene);
 
                 // Back to the street, because the pause menu belongs in the GAME scene.
-                Step(19, "Reopen Street_Test", () =>
+                Step(20, "Reopen Street_Test", () =>
                     EditorSceneManager.OpenScene(GameScenePath, OpenSceneMode.Single));
 
-                Step(20, "Pause menu",              GarbageDayMenuSetup.AddPauseMenu);
+                Step(21, "Pause menu",              GarbageDayMenuSetup.AddPauseMenu);
 
                 // Dead last, whatever its menu number says, for two reasons. The prefab
                 // is a snapshot, so every component the player will ever have must
@@ -121,9 +126,9 @@ namespace GarbageDay.EditorTools
                 // saving before that would bake the old value into the prefab, and the
                 // networked players spawned from it at Stage 10 would all fight the pause
                 // menu for the Escape key.
-                Step(21, "Save player prefab",      GarbageDayStage10Prep.SavePlayerPrefab);
+                Step(22, "Save player prefab",      GarbageDayStage10Prep.SavePlayerPrefab);
 
-                Step(22, "Save Street_Test again",  () => SaveOpenScene(GameScenePath));
+                Step(23, "Save Street_Test again",  () => SaveOpenScene(GameScenePath));
             }
             finally
             {
@@ -180,17 +185,32 @@ namespace GarbageDay.EditorTools
             yield return Named("RouteManager");
             yield return Named("PauseMenu");
 
-            yield return Count<GarbageBin>("Garbage bins", 8);
-            yield return Count<BinHomeMarker>("Bin home markers", 8);
-            yield return Count<TrashBag>("Trash bags", 8);
+            // Expected counts are READ from the setup scripts' own constants, never
+            // written down here. A verifier that has to be kept in sync by hand is a
+            // verifier that eventually lies about the thing it exists to check.
+            int expectedBins = GarbageDayStage3Setup.HouseCount;
+            int expectedBags = GarbageDayBagSetup.TotalBags;
+
+            yield return Count<GarbageBin>("Garbage bins", expectedBins);
+            yield return Count<BinHomeMarker>("Bin home markers", expectedBins);
+            yield return Count<TrashBag>("Trash bags", expectedBags);
             yield return Count<RearCollectionPoint>("Rear hopper", 1);
             yield return Count<RouteManager>("Route manager", 1);
             yield return Count<PauseMenu>("Pause menu script", 1);
-            yield return Count<BinLid>("Bin lids", 8);
-            yield return Count<BinContents>("Rubbish loads (bins + bags)", 16);
+            yield return Count<BinLid>("Bin lids", expectedBins);
+            yield return Count<BinContents>("Rubbish loads (bins + bags)", expectedBins + expectedBags);
 
-            bool prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player.prefab") != null;
-            yield return ("Player prefab", prefab, prefab ? "" : "run step 13");
+            yield return Prefab("Player.prefab", "run step 13");
+            yield return Prefab("Bin.prefab", "run step 20");
+            yield return Prefab("TrashBag.prefab", "run step 20");
+            yield return Prefab("BinHomeMarker.prefab", "run step 20");
+
+            // The point of the whole migration: the street should be instances, not 24
+            // loose copies. Checked on the bins because they're the family with the most
+            // to gain from it.
+            yield return LinkedToPrefab("Bins are prefab instances", "GarbageBins");
+            yield return LinkedToPrefab("Bags are prefab instances", "TrashBags");
+            yield return LinkedToPrefab("Markers are prefab instances", "BinHomes");
 
             bool menuScene = System.IO.File.Exists(MenuScenePath);
             yield return ("MainMenu.unity", menuScene, menuScene ? "" : "run step 17");
@@ -199,6 +219,31 @@ namespace GarbageDay.EditorTools
             foreach (EditorBuildSettingsScene s in EditorBuildSettings.scenes)
                 if (s.path == MenuScenePath) inBuild = true;
             yield return ("MainMenu in build list", inBuild, inBuild ? "" : "Start button won't work");
+        }
+
+        private static (string, bool, string) Prefab(string file, string hint)
+        {
+            bool found = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/{file}") != null;
+            return (file, found, found ? "" : hint);
+        }
+
+        /// <summary>
+        /// Whether a group's children are prefab instances rather than loose GameObjects.
+        ///
+        /// Checks the first child only - promotion is all-or-nothing per group, so one
+        /// is representative and eight lookups would say the same thing eight times.
+        /// </summary>
+        private static (string, bool, string) LinkedToPrefab(string label, string rootName)
+        {
+            GameObject root = GameObject.Find(rootName);
+
+            if (root == null || root.transform.childCount == 0)
+                return (label, false, $"no '{rootName}'");
+
+            GameObject first = root.transform.GetChild(0).gameObject;
+            bool linked = PrefabUtility.IsPartOfPrefabInstance(first);
+
+            return (label, linked, linked ? "" : "still loose objects - run step 20");
         }
 
         private static (string, bool, string) Named(string name)
@@ -234,7 +279,7 @@ namespace GarbageDay.EditorTools
         private static void Step(int index, string label, Action action)
         {
             EditorUtility.DisplayProgressBar("Building Garbage Day",
-                $"{index:00}  {label}", index / 22f);
+                $"{index:00}  {label}", index / 23f);
 
             try
             {
