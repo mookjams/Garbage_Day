@@ -1,18 +1,19 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using GarbageDay.Collect;
 
 namespace GarbageDay.Bins
 {
     /// <summary>
-    /// The rubbish inside one bin: spawns it, keeps it stowed, and tips it out when the
-    /// bin is emptied.
+    /// The loose rubbish inside a bin or a bag: spawns it, keeps it stowed, and tips it out
+    /// when the container is emptied or split open.
     ///
-    /// Driven entirely by GarbageBin's existing Emptied and Refilled events, so the bin
-    /// itself needed no knowledge of trash. Emptying at the truck, emptying via the debug
+    /// Driven entirely by Collectable's Delivered, Restored and Spilled events, so the container
+    /// itself needs no knowledge of trash. Emptying at the truck, emptying via the debug
     /// zone, and a networked empty at Stage 13 all trigger this the same way, because they
     /// all go through TryEmpty.
     /// </summary>
-    public class BinContents : MonoBehaviour
+    public class RubbishSpawner : MonoBehaviour
     {
         [Header("Setup")]
         [Tooltip("What this rubbish lives inside. Auto-assigned to the bin or bag on " +
@@ -20,11 +21,16 @@ namespace GarbageDay.Bins
                  "Typed as Collectable rather than GarbageBin, so the same component " +
                  "fills a trash bag as well. It listens for Spilled and Delivered, and " +
                  "neither of those cares what it's inside.")]
-        [SerializeField] private Collectable bin;
+        // FormerlySerializedAs, not a bare rename. Without it every prefab and scene
+        // object silently loses this assignment - Unity matches serialized data by
+        // FIELD NAME, so a rename reads as 'old field deleted, new field added'.
+        [FormerlySerializedAs("bin")]
+        [SerializeField] private Collectable owner;
 
         [Tooltip("Empty transform the pieces are parked under while stowed. Auto-assigned " +
                  "to the TrashHolder child.")]
-        [SerializeField] private Transform stowRoot;
+        [FormerlySerializedAs("stowRoot")]
+        [SerializeField] private Transform spawnRoot;
 
         [Tooltip("Pieces created at startup. Default 12.\n\n" +
                  "Only ever active for the couple of seconds between tipping and " +
@@ -71,7 +77,7 @@ namespace GarbageDay.Bins
         [SerializeField] private float minPieceSize = 0.09f;
 
         [Tooltip("Largest piece edge length, in metres. Default 0.17.\n\n" +
-                 "Must stay well under the bin's internal width (0.58) or pieces visibly " +
+                 "Must stay well under the container's internal width (0.58) or pieces visibly " +
                  "poke through the sides while stowed.")]
         [SerializeField] private float maxPieceSize = 0.17f;
 
@@ -95,11 +101,11 @@ namespace GarbageDay.Bins
         [SerializeField] private float flatThickness = 0.28f;
 
         [Header("When it spills")]
-        [Tooltip("Spill when the bin is knocked over. Default ON.\n\n" +
-                 "This is the main one: throw a bin badly, clip it with the truck, or " +
+        [Tooltip("Spill when the container is knocked over or burst. Default ON.\n\n" +
+                 "This is the main one: throw a bin badly, land a bag hard, clip either with " +
                  "drop it down a kerb, and it dumps its load on the street.\n\n" +
-                 "Note spilling does NOT empty the bin for route purposes - you've made a " +
-                 "mess, not done the job. The bin still has to reach the truck.")]
+                 "Note spilling does NOT collect it for route purposes - you've made a " +
+                 "mess, not done the job. It still has to reach the truck.")]
         [SerializeField] private bool spillOnKnockOver = true;
 
         [Tooltip("Also spill loose rubbish when tipped into the truck hopper. Default OFF.\n\n" +
@@ -110,7 +116,7 @@ namespace GarbageDay.Bins
         [SerializeField] private bool spillOnEmptied = false;
 
         [Header("Tipping")]
-        [Tooltip("Impulse applied along the bin's mouth direction when tipped. " +
+        [Tooltip("Impulse applied along the container's mouth direction when tipped. " +
                  "Default 0.7.\n\n" +
                  "Enough to make the rubbish spill rather than drop straight down. " +
                  "Higher throws it clear of the hopper, which looks wrong.")]
@@ -157,7 +163,7 @@ namespace GarbageDay.Bins
         [SerializeField] private bool keepTrashForever;
 
         [Header("Debug")]
-        [Tooltip("Material for the generated pieces. Leave empty to inherit the bin's " +
+        [Tooltip("Material for the generated pieces. Leave empty to inherit the container's " +
                  "contents material.")]
         [SerializeField] private Material pieceMaterial;
 
@@ -167,33 +173,33 @@ namespace GarbageDay.Bins
 
         private void Awake()
         {
-            if (bin == null) bin = GetComponentInParent<Collectable>();
-            if (stowRoot == null) stowRoot = transform;
+            if (owner == null) owner = GetComponentInParent<Collectable>();
+            if (spawnRoot == null) spawnRoot = transform;
 
             BuildPieces();
         }
 
         private void OnEnable()
         {
-            if (bin == null) return;
-            bin.Delivered += HandleEmptied;
-            bin.Restored += HandleRefilled;
-            bin.Spilled += HandleKnockedOver;
+            if (owner == null) return;
+            owner.Delivered += HandleEmptied;
+            owner.Restored += HandleRefilled;
+            owner.Spilled += HandleKnockedOver;
         }
 
         private void OnDisable()
         {
-            if (bin == null) return;
-            bin.Delivered -= HandleEmptied;
-            bin.Restored -= HandleRefilled;
-            bin.Spilled -= HandleKnockedOver;
+            if (owner == null) return;
+            owner.Delivered -= HandleEmptied;
+            owner.Restored -= HandleRefilled;
+            owner.Spilled -= HandleKnockedOver;
         }
 
         private void Start()
         {
-            // Match whatever state the bin actually starts in - a bin set to Empty in the
+            // Match whatever state the container actually starts in - a bin set to Empty in the
             // inspector shouldn't be visibly full of rubbish.
-            if (bin != null && bin.IsDelivered) HideAll();
+            if (owner != null && owner.IsDelivered) HideAll();
         }
 
         private void Update()
@@ -218,7 +224,7 @@ namespace GarbageDay.Bins
         {
             _pieces = new TrashPiece[pieceCount];
 
-            // Interior of the bin, in bin-local space. Kept inside the walls so nothing
+            // Interior of the container, in its local space. Kept inside the walls so nothing
             // pokes through while stowed.
             var extents = new Vector3(0.19f, 0.22f, 0.22f);
 
@@ -227,7 +233,7 @@ namespace GarbageDay.Bins
                 GameObject piece = CreatePiece(out bool fromPrefab, out TrashShape shape);
 
                 piece.name = $"Trash_{i + 1:00}";
-                piece.transform.SetParent(stowRoot, false);
+                piece.transform.SetParent(spawnRoot, false);
 
                 piece.transform.localPosition = new Vector3(
                     UnityEngine.Random.Range(-extents.x, extents.x),
@@ -285,13 +291,13 @@ namespace GarbageDay.Bins
         {
             if (piecePrefabs == null || piecePrefabs.Length == 0) return null;
 
-            // Chosen per piece, so one bin holds a mix rather than eight of one thing.
+            // Chosen per piece, so one container holds a mix rather than eight of one thing.
             GameObject chosen = piecePrefabs[UnityEngine.Random.Range(0, piecePrefabs.Length)];
 
             // A gap in the list is a half-finished edit, not a request for a primitive -
             // say so rather than silently substituting a cube.
             if (chosen == null)
-                Debug.LogWarning($"[BinContents] '{name}' has an empty slot in Piece " +
+                Debug.LogWarning($"[RubbishSpawner] '{name}' has an empty slot in Piece " +
                                  "Prefabs. Falling back to a generated shape.", this);
 
             return chosen;
@@ -360,7 +366,7 @@ namespace GarbageDay.Bins
                 if (pieceMaterial != null && (!fromPrefab || overridePrefabMaterial))
                     renderer.sharedMaterial = pieceMaterial;
 
-                // Rubbish inside a bin can't cast anything meaningful, and 96 shadow
+                // Rubbish inside a closed container can't cast anything meaningful, and 96 shadow
                 // casters for objects nobody sees is pure waste.
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
@@ -378,7 +384,7 @@ namespace GarbageDay.Bins
         }
 
         /// <summary>
-        /// Starts the pour. Safe to call again on a bin that's already spilled - the
+        /// Starts the pour. Safe to call again on something that's already spilled - the
         /// release loop simply finds nothing stowed left to throw.
         /// </summary>
         private void BeginSpill()
@@ -409,7 +415,7 @@ namespace GarbageDay.Bins
             {
                 if (piece == null) continue;
 
-                piece.transform.SetParent(stowRoot, false);
+                piece.transform.SetParent(spawnRoot, false);
                 piece.Stow();
             }
         }
@@ -418,7 +424,7 @@ namespace GarbageDay.Bins
         {
             if (piece == null) return;
 
-            // Out through the mouth: the bin's own up, tipped toward its open face.
+            // Out through the mouth: the container's own up, tipped toward its open face.
             Vector3 direction = (transform.up * 0.6f + transform.forward * 0.5f).normalized;
             direction += UnityEngine.Random.insideUnitSphere * releaseSpread;
 

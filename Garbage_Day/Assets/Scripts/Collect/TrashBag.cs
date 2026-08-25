@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace GarbageDay.Collect
 {
@@ -29,9 +30,17 @@ namespace GarbageDay.Collect
                  "it and the truck won't take it.")]
         [SerializeField] private bool startsFull = true;
 
-        [Tooltip("Object shown only while the bag is uncollected - the bulge of rubbish " +
-                 "inside. Optional; leave empty and the bag just disappears when taken.")]
-        [SerializeField] private Transform contentsVisual;
+        [Tooltip("Shown only while the bag is intact and uncollected - the bulge that " +
+                 "makes it look packed. Auto-assigned to the FullVisual child.\n\n" +
+                 "Hiding it is what makes a burst bag read as deflated: the smaller Model " +
+                 "underneath stays visible. Without it, a burst bag looks identical to a " +
+                 "full one.\n\n" +
+                 "NOT the rubbish that spills out - that's the RubbishSpawner child.")]
+        // FormerlySerializedAs, not a bare rename. Without it every prefab and scene
+        // object silently loses this assignment - Unity matches serialized data by
+        // FIELD NAME, so a rename reads as 'old field deleted, new field added'.
+        [FormerlySerializedAs("contentsVisual")]
+        [SerializeField] private Transform fullVisual;
 
         [Header("Physics")]
         [Tooltip("Mass in kilograms. Default 6.\n\n" +
@@ -158,7 +167,7 @@ namespace GarbageDay.Collect
 
             _burst = true;
 
-            if (contentsVisual != null) contentsVisual.gameObject.SetActive(false);
+            if (fullVisual != null) fullVisual.gameObject.SetActive(false);
 
             RaiseSpilled();
         }
@@ -186,8 +195,8 @@ namespace GarbageDay.Collect
 
         private void ApplyState()
         {
-            if (contentsVisual != null)
-                contentsVisual.gameObject.SetActive(!_collected && !_burst);
+            if (fullVisual != null)
+                fullVisual.gameObject.SetActive(!_collected && !_burst);
 
             if (Body != null) Body.mass = mass;
         }

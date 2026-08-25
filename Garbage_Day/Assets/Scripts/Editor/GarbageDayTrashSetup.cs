@@ -85,14 +85,14 @@ namespace GarbageDay.EditorTools
 
         private static bool SetUpContents(GarbageBin bin, Material trashMat)
         {
-            Transform existing = bin.transform.Find("TrashHolder");
+            Transform existing = bin.transform.Find("RubbishSpawner");
             bool isNew = existing == null;
 
             Transform holder;
 
             if (isNew)
             {
-                var holderGo = new GameObject("TrashHolder");
+                var holderGo = new GameObject("RubbishSpawner");
                 holderGo.transform.SetParent(bin.transform, false);
 
                 // Interior of the bin, a little below the rim so nothing pokes out the top.
@@ -104,12 +104,12 @@ namespace GarbageDay.EditorTools
                 holder = existing;
             }
 
-            var contents = holder.GetComponent<BinContents>();
-            if (contents == null) contents = holder.gameObject.AddComponent<BinContents>();
+            var contents = holder.GetComponent<RubbishSpawner>();
+            if (contents == null) contents = holder.gameObject.AddComponent<RubbishSpawner>();
 
             var so = new SerializedObject(contents);
             so.FindProperty("bin").objectReferenceValue = bin;
-            so.FindProperty("stowRoot").objectReferenceValue = holder;
+            so.FindProperty("spawnRoot").objectReferenceValue = holder;
             so.FindProperty("pieceMaterial").objectReferenceValue = trashMat;
 
             // Pushed explicitly rather than relying on the C# default. A component

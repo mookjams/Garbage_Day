@@ -102,7 +102,7 @@ namespace GarbageDay.EditorTools
                 Step(16, "Trash bags",              GarbageDayBagSetup.AddTrashBags);
 
                 // Before promotion on purpose: this assigns the rubbish list to every
-                // BinContents, and doing it first means the list is baked INTO Bin.prefab
+                // RubbishSpawner, and doing it first means the list is baked INTO Bin.prefab
                 // rather than surviving as an override on a single instance.
                 Step(17, "Trash piece prefabs",     GarbageDayTrashPrefabSetup.CreateTrashPrefabs);
 
@@ -111,18 +111,22 @@ namespace GarbageDay.EditorTools
                 // that later steps would then have to patch on 8 instances at a time.
                 Step(18, "Promote to prefabs",      GarbageDayPrefabPromotion.PromoteToPrefabs);
 
+                // After promotion, so it renames inside the prefab ASSETS rather than
+                // recording the same override on eight instances.
+                Step(19, "Apply object naming",     GarbageDayNaming.ApplyNaming);
+
                 // Saving here is not tidiness. The next step replaces the open scene,
                 // so an unsaved street would simply cease to exist.
-                Step(19, "Save Street_Test", () => SaveOpenScene(GameScenePath));
+                Step(20, "Save Street_Test", () => SaveOpenScene(GameScenePath));
 
                 // --- The menus ----------------------------------------------
-                Step(20, "Main menu scene",         GarbageDayMenuSetup.BuildMainMenuScene);
+                Step(21, "Main menu scene",         GarbageDayMenuSetup.BuildMainMenuScene);
 
                 // Back to the street, because the pause menu belongs in the GAME scene.
-                Step(21, "Reopen Street_Test", () =>
+                Step(22, "Reopen Street_Test", () =>
                     EditorSceneManager.OpenScene(GameScenePath, OpenSceneMode.Single));
 
-                Step(22, "Pause menu",              GarbageDayMenuSetup.AddPauseMenu);
+                Step(23, "Pause menu",              GarbageDayMenuSetup.AddPauseMenu);
 
                 // Dead last, whatever its menu number says, for two reasons. The prefab
                 // is a snapshot, so every component the player will ever have must
@@ -131,9 +135,9 @@ namespace GarbageDay.EditorTools
                 // saving before that would bake the old value into the prefab, and the
                 // networked players spawned from it at Stage 10 would all fight the pause
                 // menu for the Escape key.
-                Step(23, "Save player prefab",      GarbageDayStage10Prep.SavePlayerPrefab);
+                Step(24, "Save player prefab",      GarbageDayStage10Prep.SavePlayerPrefab);
 
-                Step(24, "Save Street_Test again",  () => SaveOpenScene(GameScenePath));
+                Step(25, "Save Street_Test again",  () => SaveOpenScene(GameScenePath));
             }
             finally
             {
@@ -203,7 +207,7 @@ namespace GarbageDay.EditorTools
             yield return Count<RouteManager>("Route manager", 1);
             yield return Count<PauseMenu>("Pause menu script", 1);
             yield return Count<BinLid>("Bin lids", expectedBins);
-            yield return Count<BinContents>("Rubbish loads (bins + bags)", expectedBins + expectedBags);
+            yield return Count<RubbishSpawner>("Rubbish loads (bins + bags)", expectedBins + expectedBags);
 
             yield return Prefab("Player.prefab", "run step 13");
             yield return Prefab("Bin.prefab", "run step 20");
@@ -295,7 +299,7 @@ namespace GarbageDay.EditorTools
         private static void Step(int index, string label, Action action)
         {
             EditorUtility.DisplayProgressBar("Building Garbage Day",
-                $"{index:00}  {label}", index / 24f);
+                $"{index:00}  {label}", index / 25f);
 
             try
             {

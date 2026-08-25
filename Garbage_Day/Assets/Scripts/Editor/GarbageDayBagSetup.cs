@@ -121,31 +121,31 @@ namespace GarbageDay.EditorTools
             bag.AddComponent<Rigidbody>();
 
             // --- Visuals -------------------------------------------------------
-            var visual = new GameObject("Visual");
-            visual.transform.SetParent(bag.transform, false);
+            var model = new GameObject("Model");
+            model.transform.SetParent(bag.transform, false);
 
             // The skin. Small, so a burst bag reads as deflated once the bulge is hidden.
-            MakePart(visual.transform, "Body", PrimitiveType.Sphere,
+            MakePart(model.transform, "Body", PrimitiveType.Sphere,
                      new Vector3(0f, -0.08f, 0f), new Vector3(0.42f, 0.34f, 0.42f), bagMat);
 
             // The knot at the neck. Also where the grip sits, which is why it's modelled
             // at all - you want to see what you're holding it by.
-            MakePart(visual.transform, "Knot", PrimitiveType.Cylinder,
+            MakePart(model.transform, "Knot", PrimitiveType.Cylinder,
                      new Vector3(0f, 0.24f, 0f), new Vector3(0.11f, 0.08f, 0.11f), bagMat);
 
             // --- Contents (hidden once burst or collected) ----------------------
-            var contents = new GameObject("Contents");
+            var contents = new GameObject("FullVisual");
             contents.transform.SetParent(bag.transform, false);
 
             MakePart(contents.transform, "Bulge", PrimitiveType.Sphere,
                      new Vector3(0f, 0f, 0f), new Vector3(0.52f, 0.58f, 0.52f), bulgeMat);
 
             // --- Rubbish inside --------------------------------------------------
-            var holder = new GameObject("TrashHolder");
+            var holder = new GameObject("RubbishSpawner");
             holder.transform.SetParent(bag.transform, false);
             holder.transform.localPosition = new Vector3(0f, 0.02f, 0f);
 
-            var binContents = holder.AddComponent<BinContents>();
+            var binContents = holder.AddComponent<RubbishSpawner>();
 
             // --- Grip ------------------------------------------------------------
             var grip = new GameObject("GripPoint");
@@ -169,7 +169,7 @@ namespace GarbageDay.EditorTools
             // TrashBag's own. Pushed explicitly rather than left to the C# defaults,
             // because a component already in a scene keeps whatever was serialised when
             // the field first existed - changing a default would never reach these.
-            bagSo.FindProperty("contentsVisual").objectReferenceValue = contents.transform;
+            bagSo.FindProperty("fullVisual").objectReferenceValue = contents.transform;
             bagSo.FindProperty("mass").floatValue = 6f;
             bagSo.FindProperty("canBurst").boolValue = true;
             bagSo.FindProperty("burstSpeed").floatValue = 8f;
@@ -179,7 +179,7 @@ namespace GarbageDay.EditorTools
 
             var contentsSo = new SerializedObject(binContents);
             contentsSo.FindProperty("bin").objectReferenceValue = bagComponent;
-            contentsSo.FindProperty("stowRoot").objectReferenceValue = holder.transform;
+            contentsSo.FindProperty("spawnRoot").objectReferenceValue = holder.transform;
             contentsSo.FindProperty("pieceMaterial").objectReferenceValue = trashMat;
 
             // Fewer than a bin's 12 - a bag is a fraction of the volume, and a sack that

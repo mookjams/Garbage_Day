@@ -126,21 +126,21 @@ namespace GarbageDay.EditorTools
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 
             // --- Placeholder visuals -----------------------------------------
-            var visual = new GameObject("Visual");
-            visual.transform.SetParent(player.transform, false);
+            var model = new GameObject("Model");
+            model.transform.SetParent(player.transform, false);
 
             GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.name = "Body";
-            body.transform.SetParent(visual.transform, false);
+            body.transform.SetParent(model.transform, false);
             body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
             body.transform.localScale = new Vector3(0.64f, 0.9f, 0.64f);
-            Object.DestroyImmediate(body.GetComponent<Collider>()); // visual only
+            Object.DestroyImmediate(body.GetComponent<Collider>()); // model only
             SetMaterial(body, GetOrCreateMaterial("Proto_Player", new Color(0.9f, 0.78f, 0.3f)));
 
             // A nose so you can actually tell which way the player is facing.
             GameObject nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
             nose.name = "FacingMarker";
-            nose.transform.SetParent(visual.transform, false);
+            nose.transform.SetParent(model.transform, false);
             nose.transform.localPosition = new Vector3(0f, 1.35f, 0.32f);
             nose.transform.localScale = new Vector3(0.16f, 0.16f, 0.3f);
             Object.DestroyImmediate(nose.GetComponent<Collider>());

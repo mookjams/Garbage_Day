@@ -24,18 +24,18 @@ namespace GarbageDay.Bins
     public class TrashPiece : MonoBehaviour
     {
         [Tooltip("Seconds after release before it starts disappearing. Default 2.\n\n" +
-                 "OVERWRITTEN at spawn by the matching field on Bin Contents. Pieces are " +
+                 "OVERWRITTEN at spawn by the matching field on Rubbish Spawner. Pieces are " +
                  "created at runtime, so this one is unreachable in the Inspector - tune " +
                  "it on the TrashHolder instead.")]
         [SerializeField] private float despawnDelay = 2f;
 
         [Tooltip("Seconds spent shrinking away. Default 0.45.\n\n" +
-                 "Also overwritten at spawn by Bin Contents. Shrinking rather than " +
+                 "Also overwritten at spawn by Rubbish Spawner. Shrinking rather than " +
                  "vanishing - a piece that pops out of existence reads as a bug, one that " +
                  "shrinks reads as intentional.")]
         [SerializeField] private float despawnFade = 0.45f;
 
-        [Tooltip("Never disappear. Default OFF. Set from Bin Contents.\n\n" +
+        [Tooltip("Never disappear. Default OFF. Set from Rubbish Spawner.\n\n" +
                  "Spilled rubbish stays on the street permanently. Settled pieces sleep, " +
                  "so the cost is low, but it accumulates across a whole route.")]
         [SerializeField] private bool keepForever;
@@ -71,7 +71,7 @@ namespace GarbageDay.Bins
         }
 
         /// <summary>
-        /// Pushes the despawn timing down from BinContents.
+        /// Pushes the despawn timing down from RubbishSpawner.
         ///
         /// Pieces are generated at runtime, so their own serialized fields can never be
         /// edited by hand - the values have to come from the component that made them.
@@ -159,7 +159,7 @@ namespace GarbageDay.Bins
             }
 
             _despawn = null;
-            gameObject.SetActive(false);   // deactivated, not destroyed - BinContents reuses it
+            gameObject.SetActive(false);   // deactivated, not destroyed - RubbishSpawner reuses it
         }
     }
 }

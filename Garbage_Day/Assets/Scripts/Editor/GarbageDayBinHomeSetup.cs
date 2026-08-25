@@ -73,8 +73,8 @@ namespace GarbageDay.EditorTools
             marker.transform.position = position;
             marker.transform.rotation = Quaternion.Euler(0f, bin.transform.eulerAngles.y, 0f);
 
-            var visual = new GameObject("Visual");
-            visual.transform.SetParent(marker.transform, false);
+            var model = new GameObject("Model");
+            model.transform.SetParent(marker.transform, false);
 
             // An open outline rather than a solid pad: a filled rectangle would be
             // completely hidden the moment the bin is standing on it, which is exactly
@@ -82,18 +82,18 @@ namespace GarbageDay.EditorTools
             float halfW = SlotWidth * 0.5f;
             float halfD = SlotDepth * 0.5f;
 
-            MakeBar(visual.transform, "Edge_N", new Vector3(0f, 0f, halfD),
+            MakeBar(model.transform, "Edge_N", new Vector3(0f, 0f, halfD),
                     new Vector3(SlotWidth, 0.03f, BarThickness), material);
-            MakeBar(visual.transform, "Edge_S", new Vector3(0f, 0f, -halfD),
+            MakeBar(model.transform, "Edge_S", new Vector3(0f, 0f, -halfD),
                     new Vector3(SlotWidth, 0.03f, BarThickness), material);
-            MakeBar(visual.transform, "Edge_E", new Vector3(halfW, 0f, 0f),
+            MakeBar(model.transform, "Edge_E", new Vector3(halfW, 0f, 0f),
                     new Vector3(BarThickness, 0.03f, SlotDepth), material);
-            MakeBar(visual.transform, "Edge_W", new Vector3(-halfW, 0f, 0f),
+            MakeBar(model.transform, "Edge_W", new Vector3(-halfW, 0f, 0f),
                     new Vector3(BarThickness, 0.03f, SlotDepth), material);
 
             // A short post so the slot is findable from down the street. Flat ground
             // markings vanish at a distance and at first-person eye height.
-            MakeBar(visual.transform, "Post", new Vector3(-halfW, 0.3f, -halfD),
+            MakeBar(model.transform, "Post", new Vector3(-halfW, 0.3f, -halfD),
                     new Vector3(0.05f, 0.6f, 0.05f), material);
 
             var component = marker.AddComponent<BinHomeMarker>();

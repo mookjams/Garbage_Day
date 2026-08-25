@@ -94,7 +94,7 @@ namespace GarbageDay.EditorTools
         {
             // Built under a plain root so the mesh is a CHILD. That's what lets you delete
             // the placeholder and drop a modelled mesh in without disturbing the root's
-            // collider, scale or the components BinContents adds at runtime.
+            // collider, scale or the components RubbishSpawner adds at runtime.
             var root = new GameObject(name);
 
             GameObject mesh = GameObject.CreatePrimitive(shape);
@@ -128,7 +128,7 @@ namespace GarbageDay.EditorTools
         }
 
         /// <summary>
-        /// A box collider sized to the visual, whatever the visual is.
+        /// A box collider sized to the model, whatever the model is.
         ///
         /// Every shape gets a box rather than a matching primitive collider on purpose.
         /// Sphere and capsule colliders take their radius from the LARGEST scale axis, so
@@ -144,7 +144,7 @@ namespace GarbageDay.EditorTools
         }
 
         /// <summary>
-        /// Points every BinContents in the scene at the starter set.
+        /// Points every RubbishSpawner in the scene at the starter set.
         ///
         /// Pushed through SerializedObject rather than left to a C# default, because the
         /// bins and bags already exist in the scene and a changed default would never
@@ -152,12 +152,12 @@ namespace GarbageDay.EditorTools
         /// </summary>
         private static int AssignToContents(List<GameObject> prefabs)
         {
-            BinContents[] all = Object.FindObjectsByType<BinContents>(
+            RubbishSpawner[] all = Object.FindObjectsByType<RubbishSpawner>(
                 FindObjectsInactive.Include, FindObjectsSortMode.None);
 
             int wired = 0;
 
-            foreach (BinContents contents in all)
+            foreach (RubbishSpawner contents in all)
             {
                 var so = new SerializedObject(contents);
                 SerializedProperty list = so.FindProperty("piecePrefabs");

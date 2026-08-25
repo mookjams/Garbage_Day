@@ -80,21 +80,21 @@ namespace GarbageDay.EditorTools
             bin.AddComponent<Rigidbody>();
 
             // --- Visuals (no colliders - the box above does the work) ---------
-            var visual = new GameObject("Visual");
-            visual.transform.SetParent(bin.transform, false);
+            var model = new GameObject("Model");
+            model.transform.SetParent(bin.transform, false);
 
-            MakePart(visual.transform, "Body", PrimitiveType.Cube,
+            MakePart(model.transform, "Body", PrimitiveType.Cube,
                      new Vector3(0f, 0.02f, 0f), new Vector3(0.56f, 0.95f, 0.66f), bodyMat);
 
-            MakePart(visual.transform, "Lid", PrimitiveType.Cube,
+            MakePart(model.transform, "Lid", PrimitiveType.Cube,
                      new Vector3(0f, 0.53f, -0.02f), new Vector3(0.60f, 0.08f, 0.70f), lidMat);
 
             // Wheels are cosmetic, but they sell which way the bin tilts.
-            MakePart(visual.transform, "Wheel_L", PrimitiveType.Cylinder,
+            MakePart(model.transform, "Wheel_L", PrimitiveType.Cylinder,
                      new Vector3(-0.24f, -0.48f, -0.24f), new Vector3(0.16f, 0.04f, 0.16f), wheelMat,
                      new Vector3(0f, 0f, 90f));
 
-            MakePart(visual.transform, "Wheel_R", PrimitiveType.Cylinder,
+            MakePart(model.transform, "Wheel_R", PrimitiveType.Cylinder,
                      new Vector3(0.24f, -0.48f, -0.24f), new Vector3(0.16f, 0.04f, 0.16f), wheelMat,
                      new Vector3(0f, 0f, 90f));
 

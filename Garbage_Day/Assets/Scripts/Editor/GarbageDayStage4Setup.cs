@@ -8,7 +8,7 @@ namespace GarbageDay.EditorTools
     /// <summary>
     /// Editor-only scaffolding for Stage 4.
     ///
-    /// Upgrades bins that already exist in the scene with a Contents visual, and drops a
+    /// Upgrades bins that already exist in the scene with a Contents model, and drops a
     /// test zone in the street so FULL -> EMPTY can be exercised before the truck exists.
     ///
     /// Throwaway. The zone goes away at Stage 7 when the truck's rear collection point
@@ -17,9 +17,9 @@ namespace GarbageDay.EditorTools
     public static class GarbageDayStage4Setup
     {
         private const string MaterialFolder = "Assets/Materials/Prototype";
-        private const string ContentsName = "Contents";
+        private const string ContentsName = "FullVisual";
 
-        [MenuItem("Garbage Day/Setup/7. Add Bin Contents + Test Empty Zone", false, 7)]
+        [MenuItem("Garbage Day/Setup/7. Add Rubbish Spawner + Test Empty Zone", false, 7)]
         public static void SetupBinState()
         {
             // FindObjectsInactive.Include so a bin that's been disabled for testing still
@@ -73,7 +73,7 @@ namespace GarbageDay.EditorTools
             }
 
             var so = new SerializedObject(bin);
-            SerializedProperty prop = so.FindProperty("contentsVisual");
+            SerializedProperty prop = so.FindProperty("fullVisual");
 
             bool changed = prop.objectReferenceValue != existing;
             prop.objectReferenceValue = existing;
@@ -108,7 +108,7 @@ namespace GarbageDay.EditorTools
 
             // Upgrade path: an existing zone from before the marker existed gets the
             // visuals added rather than being skipped.
-            if (zone.transform.Find("Visual") != null)
+            if (zone.transform.Find("Model") != null)
             {
                 Debug.Log("[Garbage Day] Test empty zone already has its marker.");
                 return;
@@ -128,14 +128,14 @@ namespace GarbageDay.EditorTools
             Material postMat = GetOrCreateEmissiveMaterial("Proto_ZonePost", new Color(0.20f, 0.70f, 0.95f));
             Material volumeMat = GetOrCreateTransparentMaterial("Proto_ZoneVolume", new Color(0.25f, 0.75f, 1f, 0.13f));
 
-            var visual = new GameObject("Visual");
-            visual.transform.SetParent(zone, false);
+            var model = new GameObject("Model");
+            model.transform.SetParent(zone, false);
 
             float half = ZoneWidth * 0.5f;
 
             // Flat pad on the road. Sits a few mm above the surface to avoid z-fighting
             // with the road mesh.
-            MakePart(visual.transform, "Pad",
+            MakePart(model.transform, "Pad",
                 new Vector3(0f, -ZoneCentreY + 0.03f, 0f),
                 new Vector3(ZoneWidth, 0.04f, ZoneWidth), padMat);
 
@@ -148,13 +148,13 @@ namespace GarbageDay.EditorTools
                 float x = (i is 0 or 1) ? -postInset : postInset;
                 float z = (i is 0 or 3) ? -postInset : postInset;
 
-                MakePart(visual.transform, $"Post_{i + 1}",
+                MakePart(model.transform, $"Post_{i + 1}",
                     new Vector3(x, 0f, z),
                     new Vector3(0.1f, ZoneHeight, 0.1f), postMat);
             }
 
             // Translucent body so the trigger's actual volume is visible in 3D.
-            MakePart(visual.transform, "Volume",
+            MakePart(model.transform, "Volume",
                 Vector3.zero,
                 new Vector3(ZoneWidth, ZoneHeight, ZoneWidth), volumeMat);
 

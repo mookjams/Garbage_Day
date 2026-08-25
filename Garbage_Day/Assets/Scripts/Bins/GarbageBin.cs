@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using GarbageDay.Collect;
 
 namespace GarbageDay.Bins
@@ -33,11 +34,18 @@ namespace GarbageDay.Bins
                  "counted a second time.")]
         [SerializeField] private BinState startState = BinState.Full;
 
-        [Tooltip("Object shown only while the bin is Full - the rubbish inside. " +
-                 "Auto-assigned to the Contents child.\n\n" +
-                 "Optional: leave empty and the state still works, you just get no " +
-                 "visual difference between a full and an empty bin.")]
-        [SerializeField] private Transform contentsVisual;
+        [Tooltip("Shown only while the bin is Full - the rubbish visible over the rim. " +
+                 "Auto-assigned to the FullVisual child.\n\n" +
+                 "Purely cosmetic, and NOT the rubbish that spills out - that's the " +
+                 "RubbishSpawner child. This is just the at-a-glance tell that a bin still " +
+                 "needs collecting.\n\n" +
+                 "Optional: leave empty and the state still works, you just get no visual " +
+                 "difference between a full and an empty bin.")]
+        // FormerlySerializedAs, not a bare rename. Without it every prefab and scene
+        // object silently loses this assignment - Unity matches serialized data by
+        // FIELD NAME, so a rename reads as 'old field deleted, new field added'.
+        [FormerlySerializedAs("contentsVisual")]
+        [SerializeField] private Transform fullVisual;
 
         [Header("Physics")]
         [Tooltip("Mass in kilograms while Full. Default 22.\n\n" +
@@ -197,8 +205,8 @@ namespace GarbageDay.Bins
 
         private void ApplyState()
         {
-            if (contentsVisual != null)
-                contentsVisual.gameObject.SetActive(IsFull);
+            if (fullVisual != null)
+                fullVisual.gameObject.SetActive(IsFull);
 
             if (Body != null)
                 Body.mass = IsFull ? mass : emptyMass;

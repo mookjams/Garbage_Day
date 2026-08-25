@@ -46,7 +46,7 @@ namespace GarbageDay.EditorTools
             if (collection == null) collection = Undo.AddComponent<RearCollectionPoint>(point.gameObject);
 
             // --- Visible hopper marker -------------------------------------------
-            if (point.Find("Visual") == null)
+            if (point.Find("Model") == null)
                 BuildHopperMarker(point);
 
             // --- Retire the Stage 4 test zone -------------------------------------
@@ -74,8 +74,8 @@ namespace GarbageDay.EditorTools
         {
             Material mat = GetOrCreateEmissiveMaterial("Proto_HopperMouth", new Color(0.85f, 0.55f, 0.15f));
 
-            var visual = new GameObject("Visual");
-            visual.transform.SetParent(point, false);
+            var model = new GameObject("Model");
+            model.transform.SetParent(point, false);
 
             const float width = 2.1f;
             const float height = 1.3f;
@@ -84,13 +84,13 @@ namespace GarbageDay.EditorTools
             float halfW = width * 0.5f;
             float halfH = height * 0.5f;
 
-            MakeBar(visual.transform, "Frame_Top", new Vector3(0f, halfH, 0f),
+            MakeBar(model.transform, "Frame_Top", new Vector3(0f, halfH, 0f),
                     new Vector3(width, bar, bar), mat);
-            MakeBar(visual.transform, "Frame_Bottom", new Vector3(0f, -halfH, 0f),
+            MakeBar(model.transform, "Frame_Bottom", new Vector3(0f, -halfH, 0f),
                     new Vector3(width, bar, bar), mat);
-            MakeBar(visual.transform, "Frame_Left", new Vector3(-halfW, 0f, 0f),
+            MakeBar(model.transform, "Frame_Left", new Vector3(-halfW, 0f, 0f),
                     new Vector3(bar, height, bar), mat);
-            MakeBar(visual.transform, "Frame_Right", new Vector3(halfW, 0f, 0f),
+            MakeBar(model.transform, "Frame_Right", new Vector3(halfW, 0f, 0f),
                     new Vector3(bar, height, bar), mat);
         }
 

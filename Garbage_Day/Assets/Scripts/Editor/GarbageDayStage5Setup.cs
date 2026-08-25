@@ -56,42 +56,42 @@ namespace GarbageDay.EditorTools
             truck.AddComponent<Rigidbody>();
 
             // --- Visuals (colliders stripped - the box above is the only one) ----
-            var visual = new GameObject("Visual");
-            visual.transform.SetParent(truck.transform, false);
+            var model = new GameObject("Model");
+            model.transform.SetParent(truck.transform, false);
 
             float halfLength = Length * 0.5f;
 
             // Hopper body: the back two-thirds, where rubbish goes.
-            MakePart(visual.transform, "Body",
+            MakePart(model.transform, "Body",
                 new Vector3(0f, 1.75f, -0.9f),
                 new Vector3(Width, 2.5f, Length - 2.6f), bodyMat);
 
             // Cab at the front.
-            MakePart(visual.transform, "Cab",
+            MakePart(model.transform, "Cab",
                 new Vector3(0f, 1.15f, halfLength - 1.3f),
                 new Vector3(Width, 2.3f, 2.6f), cabMat);
 
-            MakePart(visual.transform, "Windscreen",
+            MakePart(model.transform, "Windscreen",
                 new Vector3(0f, 1.85f, halfLength - 0.15f),
                 new Vector3(Width - 0.25f, 0.9f, 0.12f), glassMat);
 
             // Rear loading area. Stage 7 attaches the collection trigger here, so it's
             // marked out now to make that position obvious.
-            MakePart(visual.transform, "RearHopper",
+            MakePart(model.transform, "RearHopper",
                 new Vector3(0f, 1.1f, -halfLength + 0.35f),
                 new Vector3(Width - 0.2f, 1.6f, 0.7f), hopperMat);
 
-            MakePart(visual.transform, "RearStep",
+            MakePart(model.transform, "RearStep",
                 new Vector3(0f, 0.35f, -halfLength - 0.15f),
                 new Vector3(Width - 0.6f, 0.14f, 0.6f), hopperMat);
 
             // Wheels - cosmetic. Rotated so their axis runs across the truck.
             float wheelZFront = halfLength - 1.5f;
             float wheelInset = Width * 0.5f;
-            BuildWheel(visual.transform, "Wheel_FL", new Vector3(-wheelInset, 0.55f, wheelZFront), wheelMat);
-            BuildWheel(visual.transform, "Wheel_FR", new Vector3(wheelInset, 0.55f, wheelZFront), wheelMat);
-            BuildWheel(visual.transform, "Wheel_RL", new Vector3(-wheelInset, 0.55f, -halfLength + 1.6f), wheelMat);
-            BuildWheel(visual.transform, "Wheel_RR", new Vector3(wheelInset, 0.55f, -halfLength + 1.6f), wheelMat);
+            BuildWheel(model.transform, "Wheel_FL", new Vector3(-wheelInset, 0.55f, wheelZFront), wheelMat);
+            BuildWheel(model.transform, "Wheel_FR", new Vector3(wheelInset, 0.55f, wheelZFront), wheelMat);
+            BuildWheel(model.transform, "Wheel_RL", new Vector3(-wheelInset, 0.55f, -halfLength + 1.6f), wheelMat);
+            BuildWheel(model.transform, "Wheel_RR", new Vector3(wheelInset, 0.55f, -halfLength + 1.6f), wheelMat);
 
             // --- Anchor points for later stages ---------------------------------
             // Created now so Stage 6 and 7 have somewhere to attach rather than needing
