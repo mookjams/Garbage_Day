@@ -26,7 +26,11 @@ namespace GarbageDay.Interaction
                  "Lower = must be right on top of things, fiddly below ~1.5.\n\n" +
                  "Measured from the player deliberately: the camera sits several metres " +
                  "behind you in third person, so cast distance would be meaningless.\n" +
-                 "Shown as a yellow sphere when the Player is selected.")]
+                 "Shown as a yellow sphere when the Player is selected.\n\n" +
+                 "NOT the dial that controls when the grab prompt appears on a BIN. This " +
+                 "is only a coarse filter; a bin then applies its own exact reach test " +
+                 "via Player Carry > Grab Reach Fraction, so the prompt matches whether " +
+                 "the grab will actually stick. Tune that one, not this.")]
         [SerializeField] private float interactRange = 2.5f;
 
         [Tooltip("Thickness of the aim cast, in metres. Default 0.22.\n\n" +

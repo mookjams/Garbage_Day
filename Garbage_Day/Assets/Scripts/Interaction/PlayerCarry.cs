@@ -79,6 +79,25 @@ namespace GarbageDay.Interaction
                  "Lower (0.7) = butterfingers. Higher (3) = drags it through anything.")]
         [SerializeField] private float dropDistance = 1.3f;
 
+        [Header("Reach")]
+        [Tooltip("How much of Drop Distance you must be inside before a bin can be " +
+                 "grabbed at all. Default 0.8.\n\n" +
+                 "This is the field that keeps the 'E - Grab' prompt honest. The prompt " +
+                 "and the grab now run the SAME test, so the prompt appears exactly when " +
+                 "the grab will stick - never a step earlier.\n\n" +
+                 "  1.0 = grab from the exact edge of Drop Distance. Truthful, but a grab " +
+                 "made at the boundary can snag loose again if you're already moving.\n" +
+                 "  0.8 = about a quarter-metre of margin  <- default\n" +
+                 "  0.5 = you must be right on top of the bin, fiddly.\n\n" +
+                 "Deliberately a FRACTION rather than its own distance. Tied to Drop " +
+                 "Distance, the two can never drift apart again - which is exactly how " +
+                 "the prompt and the grab disagreed in the first place. To reach further, " +
+                 "raise Drop Distance and both move together.\n\n" +
+                 "Drawn as a green sphere around the hold point when the Player is " +
+                 "selected: a bin's cyan grip gizmo must be inside it.")]
+        [Range(0.3f, 1f)]
+        [SerializeField] private float grabReachFraction = 0.8f;
+
         [Header("Carry orientation")]
         [Tooltip("How hard the bin holds its orientation. Default 90.\n\n" +
                  "Higher = rigidly upright. Lower (30) = leans and sways.\n\n" +
@@ -201,6 +220,38 @@ namespace GarbageDay.Interaction
 
         /// <summary>The bin currently held, or null.</summary>
         public GarbageBin Held { get; private set; }
+
+        /// <summary>
+        /// How far a bin's grip can be from the hold point and still be grabbable.
+        ///
+        /// Derived from Drop Distance rather than being its own number, so the range at
+        /// which the prompt appears and the range at which the carry spring gives up can
+        /// never disagree.
+        /// </summary>
+        public float GrabReach => dropDistance * grabReachFraction;
+
+        /// <summary>
+        /// True if this bin is close enough that grabbing it will actually HOLD.
+        ///
+        /// Measures grip point to hold point - the exact quantity ApplyFollowForce tests
+        /// against Drop Distance on every physics step. Anything else would be an
+        /// approximation, and an approximation is how the prompt and the grab drifted
+        /// apart to begin with.
+        ///
+        /// Note this is not distance from the player. The hold point sits at chest height
+        /// in front of you and the grip sits at the bin's rim, so which way a bin happens
+        /// to be facing genuinely changes how close you have to stand - the handle side
+        /// is easier to reach, same as it would be in life.
+        /// </summary>
+        public bool CanReach(GarbageBin bin)
+        {
+            if (bin == null) return false;
+
+            Transform grip = bin.GripPoint;
+            if (grip == null) return false;
+
+            return (HoldPoint - grip.position).sqrMagnitude <= GrabReach * GrabReach;
+        }
 
         /// <summary>Throw charge, 0 to 1. Drives the HUD meter.</summary>
         public float ChargeNormalized => _charge;
@@ -524,6 +575,19 @@ namespace GarbageDay.Interaction
         {
             if (bin == null || Held != null || bin.IsHeld) return;
 
+            // Backstop. GarbageBin.CanInteract runs this same test to decide whether to
+            // show the prompt, so in normal play it never fires - but Grab is public, and
+            // a scripted or networked caller at Stage 11 shouldn't be able to yank a bin
+            // across the street only for the spring to drop it a frame later.
+            if (!CanReach(bin))
+            {
+                if (logCarryEvents)
+                    Debug.Log($"[Carry] '{bin.name}' is out of reach - grip is " +
+                              $"{(HoldPoint - bin.GripPoint.position).magnitude:F2}m from " +
+                              $"the hold point, limit is {GrabReach:F2}m. Grab refused.", bin);
+                return;
+            }
+
             Rigidbody binBody = bin.Body;
             if (binBody == null) return;
 
@@ -588,6 +652,12 @@ namespace GarbageDay.Interaction
 
             Gizmos.color = Color.yellow;
             Gizmos.DrawWireSphere(HoldPoint, 0.09f);
+
+            // The real grab range. A bin's cyan grip gizmo has to be inside this sphere
+            // for the prompt to appear - which is also the only thing that decides
+            // whether the grab sticks.
+            Gizmos.color = new Color(0.3f, 1f, 0.45f, 0.5f);
+            Gizmos.DrawWireSphere(HoldPoint, GrabReach);
 
             if (Application.isPlaying && Held != null)
             {

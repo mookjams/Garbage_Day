@@ -76,6 +76,21 @@ namespace GarbageDay.Bins
                  "Lower (0.5) = keeps spinning after a hit, chaotic.")]
         [SerializeField] private float angularDamping = 2.5f;
 
+        [Header("Falling over")]
+        [Tooltip("Degrees from upright before the bin counts as knocked over. Default 55.\n\n" +
+                 "This is what makes the lid flop open and the rubbish spill.\n" +
+                 "Lower (35) = fragile, spills from a decent lean.\n" +
+                 "Higher (80) = only spills when flat on its side.\n" +
+                 "Below about 25 it will trigger on rough ground and ramps.")]
+        [Range(15f, 90f)]
+        [SerializeField] private float knockOverAngle = 55f;
+
+        [Tooltip("Seconds the bin must stay past that angle before it counts. " +
+                 "Default 0.15.\n\n" +
+                 "Stops a bin that clips a kerb mid-flight and instantly rights itself " +
+                 "from dumping its load. Raise if bins spill during near-misses.")]
+        [SerializeField] private float knockOverHoldTime = 0.15f;
+
         [Header("Prompts")]
         [Tooltip("Verb shown when the bin is free. The UI supplies the key, so put only " +
                  "the verb here - 'Grab' renders as 'E - Grab'.")]
@@ -88,6 +103,7 @@ namespace GarbageDay.Bins
         [SerializeField] private string dropPrompt = "Drop";
 
         private Rigidbody _rb;
+        private float _pastAngleSince = -1f;
 
         /// <summary>
         /// Raised once, the first time this bin is emptied. Never fires twice, which is
@@ -95,6 +111,29 @@ namespace GarbageDay.Bins
         /// it has already seen.
         /// </summary>
         public event Action<GarbageBin> Emptied;
+
+        /// <summary>
+        /// Raised when the bin is refilled. Only the debug refill does this today, but
+        /// the lid and the rubbish inside both need to reset when it happens, and having
+        /// them listen to an event keeps GarbageBin from needing to know either exists.
+        /// </summary>
+        public event Action<GarbageBin> Refilled;
+
+        /// <summary>
+        /// Raised once when the bin tips past Knock Over Angle. Fires again only after it
+        /// has been stood back up, so a bin lying on its side doesn't spill repeatedly.
+        ///
+        /// Deliberately independent of FULL/EMPTY. Knocking a bin over spills its rubbish
+        /// onto the street - it does NOT count as collecting it. The bin still has to go
+        /// to the truck, so a bad throw costs you a mess rather than skipping the job.
+        /// </summary>
+        public event Action<GarbageBin> KnockedOver;
+
+        /// <summary>True while the bin is lying past its knock-over angle.</summary>
+        public bool IsKnockedOver { get; private set; }
+
+        /// <summary>Degrees the bin is currently leaning from upright.</summary>
+        public float TiltAngle => Vector3.Angle(transform.up, Vector3.up);
 
         /// <summary>Full or Empty. Change it through TryEmpty, not directly.</summary>
         public BinState State { get; private set; }
@@ -126,10 +165,25 @@ namespace GarbageDay.Bins
             // entirely, which reads as "not available" rather than as a broken button.
             if (IsHeld && Holder != carry) return false;
 
-            // Hands already full with a different bin.
-            if (!IsHeld && carry.Held != null) return false;
+            // Already in YOUR hands. The prompt reads "Drop", and dropping must always be
+            // possible - you are by definition within reach of the thing you're holding.
+            if (IsHeld) return true;
 
-            return true;
+            // Hands already full with a different bin.
+            if (carry.Held != null) return false;
+
+            // Close enough that the grab will actually STICK.
+            //
+            // This is the line that stops the prompt lying. It used to be gated only by
+            // PlayerInteractor's aim cast and its 2.5m reach, while whether a grab held
+            // was really decided by PlayerCarry's Drop Distance. That left a band roughly
+            // 1.2m to 2.5m out where "E - Grab" appeared, the grab succeeded for exactly
+            // one frame, and the carry spring let go again because the bin had started
+            // outside Drop Distance - so the button looked broken.
+            //
+            // Asking PlayerCarry directly means the prompt and the grab are now one test
+            // and cannot disagree, whatever anyone tunes later.
+            return carry.CanReach(this);
         }
 
         public void Interact(PlayerInteractor interactor)
@@ -182,6 +236,7 @@ namespace GarbageDay.Bins
         {
             State = BinState.Full;
             ApplyState();
+            Refilled?.Invoke(this);
         }
 
         [ContextMenu("Debug: Empty")]
@@ -190,6 +245,47 @@ namespace GarbageDay.Bins
             Debug.Log(TryEmpty()
                 ? $"[Bin] '{name}' emptied."
                 : $"[Bin] '{name}' was already empty - refused.", this);
+        }
+
+        private void Update()
+        {
+            UpdateKnockedOver();
+        }
+
+        /// <summary>
+        /// Watches the bin's lean and fires KnockedOver when it goes past the threshold.
+        ///
+        /// A held bin is never knocked over, however it's oriented - the carry system
+        /// tilts and swings it deliberately, and spilling because someone turned round
+        /// quickly would be maddening.
+        /// </summary>
+        private void UpdateKnockedOver()
+        {
+            if (IsHeld)
+            {
+                _pastAngleSince = -1f;
+                IsKnockedOver = false;
+                return;
+            }
+
+            bool pastAngle = TiltAngle > knockOverAngle;
+
+            if (!pastAngle)
+            {
+                // Stood back up - re-arm so it can spill again if knocked a second time.
+                _pastAngleSince = -1f;
+                IsKnockedOver = false;
+                return;
+            }
+
+            if (_pastAngleSince < 0f) _pastAngleSince = Time.time;
+
+            // Must STAY over for the hold time. A bin that clips a kerb mid-throw and
+            // rights itself shouldn't dump its load.
+            if (IsKnockedOver || Time.time - _pastAngleSince < knockOverHoldTime) return;
+
+            IsKnockedOver = true;
+            KnockedOver?.Invoke(this);
         }
 
         private void ApplyState()
