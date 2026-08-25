@@ -146,11 +146,26 @@ namespace GarbageDay.Interaction
 
         [Tooltip("Mass the throw speeds above are calibrated for, in kg. Default 9 - an " +
                  "empty bin.\n\n" +
-                 "The launch is an IMPULSE, so a heavier bin flies slower from the same " +
-                 "effort. A full 22kg bin leaves at roughly 40% the speed of an empty one, " +
-                 "which means emptying a bin is also what makes it throwable. That's a " +
-                 "physical consequence, not a rule anyone had to write.")]
+                 "A bin of exactly this mass launches at the speed set above. Anything " +
+                 "heavier launches slower, anything lighter faster - by how much is Mass " +
+                 "Influence, below.")]
         [SerializeField] private float referenceMass = 9f;
+
+        [Tooltip("How much a bin's weight holds the throw back. Default 0.35.\n\n" +
+                 "Real impulse physics is 1.0, and 1.0 was the original setting. It made " +
+                 "full bins almost unthrowable - a 22kg bin managed 4.4m at FULL charge, " +
+                 "which barely clears the road. That punished exactly the throw the game " +
+                 "wants you to make, since a full bin is the one that has to reach the " +
+                 "truck.\n\n" +
+                 "Range of a fully-charged throw, empty vs full:\n" +
+                 "  1.00 = 17.4m vs  4.4m  (25% - physically honest, unplayable)\n" +
+                 "  0.50 = 17.4m vs  8.4m  (49% - clears the road with room)\n" +
+                 "  0.35 = 17.4m vs 10.4m  (60% - across the street)  <- default\n" +
+                 "  0.00 = 17.4m vs 17.4m  (weight makes no difference at all)\n\n" +
+                 "Below about 0.2 a full bin stops feeling heavy in the air and the whole " +
+                 "empty-it-first incentive goes with it. Keep some of the penalty.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float massInfluence = 0.35f;
 
         [Tooltip("Upward bias added to the aim direction. Default 0.35.\n\n" +
                  "Without it, a level throw is flat and drops immediately. This lofts it " +
@@ -269,6 +284,33 @@ namespace GarbageDay.Interaction
         public float CurrentThrowSpeed => Mathf.Lerp(minThrowSpeed, maxThrowSpeed, _charge);
 
         /// <summary>
+        /// The speed a bin of this mass actually leaves at, in m/s.
+        ///
+        /// Straight impulse physics would be speed * referenceMass / mass. That is the
+        /// Mass Influence = 1 case, and it is a truthful simulation of a bad idea: it
+        /// makes a full bin - the one that has to reach the truck - the hardest thing in
+        /// the game to throw anywhere. Raising the exponent to a fraction keeps heavy
+        /// bins feeling heavy while leaving them genuinely throwable.
+        ///
+        /// One method, used by BOTH the arc preview and the throw itself. Two copies of
+        /// this sum is how a preview starts lying about where the bin lands.
+        /// </summary>
+        public float GetLaunchSpeedFor(float mass) => GetLaunchSpeedFor(mass, _charge);
+
+        /// <summary>
+        /// Same sum at an explicit charge. The throw passes the charge it was called
+        /// with rather than reading the live field, so the launch can't depend on
+        /// whether the charge has been reset yet.
+        /// </summary>
+        public float GetLaunchSpeedFor(float mass, float charge)
+        {
+            float ratio = referenceMass / Mathf.Max(0.01f, mass);
+            float baseSpeed = Mathf.Lerp(minThrowSpeed, maxThrowSpeed, charge);
+
+            return baseSpeed * Mathf.Pow(ratio, massInfluence);
+        }
+
+        /// <summary>
         /// The velocity the held bin would ACTUALLY have the instant it's released.
         ///
         /// Not just direction times speed. Two things the naive version gets wrong:
@@ -281,8 +323,7 @@ namespace GarbageDay.Interaction
         {
             if (Held == null || Held.Body == null) return Vector3.zero;
 
-            float mass = Mathf.Max(0.01f, Held.Body.mass);
-            Vector3 impulseVelocity = GetThrowDirection() * (CurrentThrowSpeed * referenceMass / mass);
+            Vector3 impulseVelocity = GetThrowDirection() * GetLaunchSpeedFor(Held.Body.mass);
 
             return Held.Body.linearVelocity + impulseVelocity;
         }
@@ -378,7 +419,8 @@ namespace GarbageDay.Interaction
             // Captured before ClearHold nulls it - the delayed restore needs this list.
             Collider[] thrownColliders = _binColliders;
 
-            float speed = Mathf.Lerp(minThrowSpeed, maxThrowSpeed, charge);
+            float mass = Mathf.Max(0.01f, body.mass);
+            float launchSpeed = GetLaunchSpeedFor(mass, charge);
             Vector3 direction = GetThrowDirection();
 
             // Let go WITHOUT restoring collision yet, or the solver shoves the overlapping
@@ -386,9 +428,11 @@ namespace GarbageDay.Interaction
             ClearHold(restoreCollision: false);
             ResetCharge();
 
-            // Impulse, not VelocityChange: impulse respects mass, so a full bin throws
-            // shorter than an empty one from identical effort.
-            body.AddForce(direction * (speed * referenceMass), ForceMode.Impulse);
+            // Impulse of mass * desired speed, so the bin leaves at exactly the speed the
+            // arc preview drew. Still an impulse rather than VelocityChange because the
+            // mass term is where the weight penalty lives - it is just softened by Mass
+            // Influence now instead of being the raw ratio.
+            body.AddForce(direction * (launchSpeed * mass), ForceMode.Impulse);
 
             if (throwSpin > 0f)
                 body.AddTorque(UnityEngine.Random.insideUnitSphere * throwSpin, ForceMode.Impulse);
@@ -397,9 +441,10 @@ namespace GarbageDay.Interaction
                 StartCoroutine(RestoreCollisionAfter(thrownColliders, collisionRestoreDelay));
 
             if (logCarryEvents)
-                Debug.Log($"[Carry] Threw '{bin.name}' at {charge * 100f:F0}% " +
-                          $"({speed:F1} m/s for {referenceMass}kg, " +
-                          $"{speed * referenceMass / Mathf.Max(0.01f, body.mass):F1} m/s actual)", bin);
+                Debug.Log($"[Carry] Threw '{bin.name}' at {charge * 100f:F0}% - " +
+                          $"{mass:F0}kg leaves at {launchSpeed:F1} m/s " +
+                          $"(a {referenceMass:F0}kg bin would leave at " +
+                          $"{Mathf.Lerp(minThrowSpeed, maxThrowSpeed, charge):F1})", bin);
 
             BinThrown?.Invoke(bin, charge);
         }
