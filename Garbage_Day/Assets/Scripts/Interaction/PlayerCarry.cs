@@ -76,7 +76,8 @@ namespace GarbageDay.Interaction
                  "metres. Default 1.3.\n\n" +
                  "If the bin is wedged behind a wall or under the truck, this quietly lets " +
                  "go instead of letting spring and collision fight.\n" +
-                 "Lower (0.7) = butterfingers. Higher (3) = drags it through anything.")]
+                 "Lower (0.7) = butterfingers. Higher (3) = drags it through anything.\n\n" +
+                 "Not enforced for the first moment after a grab - see Pickup Time.")]
         [SerializeField] private float dropDistance = 1.3f;
 
         [Header("Reach")]
@@ -94,9 +95,30 @@ namespace GarbageDay.Interaction
                  "the prompt and the grab disagreed in the first place. To reach further, " +
                  "raise Drop Distance and both move together.\n\n" +
                  "Drawn as a green sphere around the hold point when the Player is " +
-                 "selected: a bin's cyan grip gizmo must be inside it.")]
+                 "selected: any part of a bin's collider has to touch it.\n\n" +
+                 "Measured to the bin's SURFACE, not to a point on it, so a bin lying on " +
+                 "its side or upside down is exactly as reachable as one standing up.")]
         [Range(0.3f, 1f)]
         [SerializeField] private float grabReachFraction = 0.8f;
+
+        [Tooltip("Seconds after a grab before Drop Distance starts being enforced. " +
+                 "Default 0.4.\n\n" +
+                 "This is the lift. Reach is measured to the bin's surface, but the carry " +
+                 "spring aims its GRIP at your hands - and on a bin lying on its lid those " +
+                 "are two very different places, up to 1.2m apart. Without this window a " +
+                 "toppled bin would be grabbed and dropped on the same frame, which is " +
+                 "what a broken button looks like.\n\n" +
+                 "The spring pulls the grip back inside Drop Distance within about 0.08s " +
+                 "and has the bin settled by 0.30s, so 0.4 is margin rather than a " +
+                 "guess.\n\n" +
+                 "  0    = no lift; toppled bins become ungrabbable again\n" +
+                 "  0.4  = a bin on its side snaps upright into your hands  <- default\n" +
+                 "  1.5  = a bin properly wedged under the truck fights you for ages " +
+                 "before letting go\n\n" +
+                 "If the snap looks too violent, the dial is Max Follow Acceleration, not " +
+                 "this one.")]
+        [Range(0f, 1.5f)]
+        [SerializeField] private float pickupTime = 0.4f;
 
         [Header("Carry orientation")]
         [Tooltip("How hard the bin holds its orientation. Default 90.\n\n" +
@@ -232,6 +254,7 @@ namespace GarbageDay.Interaction
         private bool _binGravityWasOn;
         private bool _warnedAboutFrequency;
         private float _charge;
+        private float _pickupUntil = -1f;
 
         /// <summary>The bin currently held, or null.</summary>
         public GarbageBin Held { get; private set; }
@@ -248,24 +271,37 @@ namespace GarbageDay.Interaction
         /// <summary>
         /// True if this bin is close enough that grabbing it will actually HOLD.
         ///
-        /// Measures grip point to hold point - the exact quantity ApplyFollowForce tests
-        /// against Drop Distance on every physics step. Anything else would be an
-        /// approximation, and an approximation is how the prompt and the grab drifted
-        /// apart to begin with.
+        /// Measures the hold point to the nearest point on the bin's SURFACE.
         ///
-        /// Note this is not distance from the player. The hold point sits at chest height
-        /// in front of you and the grip sits at the bin's rim, so which way a bin happens
-        /// to be facing genuinely changes how close you have to stand - the handle side
-        /// is easier to reach, same as it would be in life.
+        /// It used to measure to the grip point, and that was a real bug rather than a
+        /// nicety. The grip is a fixed spot on the bin, so it rotates with it: on an
+        /// upside-down bin the grip ends up 8cm off the ground, 1.22m below the hold
+        /// point, which on its own exceeds Grab Reach. There was no position on the
+        /// street from which a toppled bin could be picked up - and since righting one
+        /// means picking it up, knocking a bin over came close to bricking it.
+        ///
+        /// A surface doesn't rotate. Measuring to it gives the same reach whether the bin
+        /// is standing, on its side, or on its lid, and it also retires the old oddity
+        /// where a bin was easier to grab when its handle happened to face you.
+        ///
+        /// The grab still sticks: from the far edge of Grab Reach the carry spring closes
+        /// the gap in about 0.18s and the error never grows on the way, so it can't trip
+        /// the Drop Distance check that ApplyFollowForce runs every physics step.
         /// </summary>
         public bool CanReach(GarbageBin bin)
         {
             if (bin == null) return false;
 
-            Transform grip = bin.GripPoint;
-            if (grip == null) return false;
+            Vector3 hold = HoldPoint;
+            Collider body = bin.BodyCollider;
 
-            return (HoldPoint - grip.position).sqrMagnitude <= GrabReach * GrabReach;
+            // ClosestPoint returns the query point itself when it's inside the collider,
+            // so standing over a bin reads as zero distance rather than as a miss.
+            Vector3 target = body != null
+                ? body.ClosestPoint(hold)
+                : bin.GripPoint != null ? bin.GripPoint.position : bin.transform.position;
+
+            return (hold - target).sqrMagnitude <= GrabReach * GrabReach;
         }
 
         /// <summary>Throw charge, 0 to 1. Drives the HUD meter.</summary>
@@ -506,7 +542,13 @@ namespace GarbageDay.Interaction
 
             Vector3 positionError = targetPosition - body.position;
 
-            if (positionError.sqrMagnitude > dropDistance * dropDistance)
+            // The grip can legitimately start well outside Drop Distance - reach is
+            // measured to the bin's surface, and on a toppled bin the grip is somewhere
+            // else entirely. Give the spring a moment to haul it in before deciding the
+            // bin is snagged.
+            bool lifting = Time.time < _pickupUntil;
+
+            if (!lifting && positionError.sqrMagnitude > dropDistance * dropDistance)
             {
                 GarbageBin dropped = Held;
                 ClearHold();
@@ -646,6 +688,10 @@ namespace GarbageDay.Interaction
             Held = bin;
             bin.SetHolder(this);
 
+            // Starts the lift window. Until it expires the bin is being picked up, not
+            // carried, and Drop Distance doesn't apply.
+            _pickupUntil = Time.time + pickupTime;
+
             ResetCharge();
             RefreshSpeedMultiplier();
 
@@ -698,9 +744,10 @@ namespace GarbageDay.Interaction
             Gizmos.color = Color.yellow;
             Gizmos.DrawWireSphere(HoldPoint, 0.09f);
 
-            // The real grab range. A bin's cyan grip gizmo has to be inside this sphere
-            // for the prompt to appear - which is also the only thing that decides
-            // whether the grab sticks.
+            // The real grab range. Any part of a bin's collider inside this sphere and
+            // the prompt appears - which is also the only thing that decides whether the
+            // grab sticks. Measured to the bin's surface, so it doesn't care which way up
+            // the bin is.
             Gizmos.color = new Color(0.3f, 1f, 0.45f, 0.5f);
             Gizmos.DrawWireSphere(HoldPoint, GrabReach);
 

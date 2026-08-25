@@ -103,6 +103,7 @@ namespace GarbageDay.Bins
         [SerializeField] private string dropPrompt = "Drop";
 
         private Rigidbody _rb;
+        private Collider _collider;
         private float _pastAngleSince = -1f;
 
         /// <summary>
@@ -148,6 +149,15 @@ namespace GarbageDay.Bins
         public bool IsHeld => Holder != null;
 
         public Rigidbody Body => _rb;
+
+        /// <summary>
+        /// The bin's own collider - one box covering the whole thing.
+        ///
+        /// Exposed so reaching can be measured against the bin's actual surface rather
+        /// than a point on it. A point rotates with the bin; a surface doesn't, which is
+        /// what lets you pick up a bin that's lying on its lid.
+        /// </summary>
+        public Collider BodyCollider => _collider;
 
         /// <summary>Where the joint attaches. Falls back to the bin's own origin.</summary>
         public Transform GripPoint => gripPoint != null ? gripPoint : transform;
@@ -301,6 +311,10 @@ namespace GarbageDay.Bins
         {
             _rb = GetComponent<Rigidbody>();
             _rb.angularDamping = angularDamping;
+
+            // The root box, not GetComponentInChildren - the rubbish inside has colliders
+            // of its own and one of those would be a nonsense thing to reach for.
+            _collider = GetComponent<Collider>();
 
             // Sets mass and contents visibility to match, so an Empty starting state
             // isn't silently rendered as a full bin.
