@@ -1,0 +1,124 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13852c3264f8a1049a4156c1e4fe36a7, type: 3}
+  m_Name: GarbageDayLayout
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::GarbageDay.EditorTools.GarbageDayLayout
+  Placements:
+  - Path: TestStreet/PlayerSpawn
+    Position: {x: -32, y: 1.2, z: 0}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: Player
+    Position: {x: -32, y: 1.2, z: -4.25}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: GarbageTruck
+    Position: {x: -30, y: 0, z: 1.6}
+    EulerAngles: {x: -0, y: 90, z: 0}
+  - Path: GarbageBins/Bin_01
+    Position: {x: -28, y: 0.7, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: GarbageBins/Bin_02
+    Position: {x: -20, y: 0.7, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: GarbageBins/Bin_03
+    Position: {x: -12, y: 0.7, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: GarbageBins/Bin_04
+    Position: {x: -4, y: 0.7, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: GarbageBins/Bin_05
+    Position: {x: 4, y: 0.7, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: GarbageBins/Bin_06
+    Position: {x: 12, y: 0.7, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: GarbageBins/Bin_07
+    Position: {x: 20, y: 0.7, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: GarbageBins/Bin_08
+    Position: {x: 28, y: 0.7, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: TrashBags/Bag_01
+    Position: {x: -18.85, y: 0.55, z: 6.42}
+    EulerAngles: {x: 0, y: 244.585, z: 0}
+  - Path: TrashBags/Bag_02
+    Position: {x: -18.23, y: 0.55, z: 6.78}
+    EulerAngles: {x: -0, y: 72.213, z: -0}
+  - Path: TrashBags/Bag_03
+    Position: {x: -2.85, y: 0.55, z: 6.42}
+    EulerAngles: {x: -0, y: 94.835, z: -0}
+  - Path: TrashBags/Bag_04
+    Position: {x: 5.15, y: 0.55, z: 6.42}
+    EulerAngles: {x: -0, y: 91.91, z: -0}
+  - Path: TrashBags/Bag_05
+    Position: {x: 5.77, y: 0.55, z: 6.78}
+    EulerAngles: {x: -0, y: 42.793, z: -0}
+  - Path: TrashBags/Bag_06
+    Position: {x: 6.39, y: 0.55, z: 6.42}
+    EulerAngles: {x: -0, y: 3.204, z: -0}
+  - Path: TrashBags/Bag_07
+    Position: {x: 21.15, y: 0.55, z: 6.42}
+    EulerAngles: {x: -0, y: 8.115, z: -0}
+  - Path: TrashBags/Bag_08
+    Position: {x: 21.77, y: 0.55, z: 6.78}
+    EulerAngles: {x: -0, y: 149.112, z: -0}
+  - Path: BinHomes/Home_01
+    Position: {x: -28, y: 0.17, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: BinHomes/Home_02
+    Position: {x: -20, y: 0.17, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: BinHomes/Home_03
+    Position: {x: -12, y: 0.17, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: BinHomes/Home_04
+    Position: {x: -4, y: 0.17, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: BinHomes/Home_05
+    Position: {x: 4, y: 0.17, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: BinHomes/Home_06
+    Position: {x: 12, y: 0.17, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: BinHomes/Home_07
+    Position: {x: 20, y: 0.17, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: BinHomes/Home_08
+    Position: {x: 28, y: 0.17, z: 6.6}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: TestStreet/Houses/House_01
+    Position: {x: -28, y: 2.3, z: 13}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: TestStreet/Houses/House_02
+    Position: {x: -20, y: 2.3, z: 13}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: TestStreet/Houses/House_03
+    Position: {x: -12, y: 2.3, z: 13}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: TestStreet/Houses/House_04
+    Position: {x: -4, y: 2.3, z: 13}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: TestStreet/Houses/House_05
+    Position: {x: 4, y: 2.3, z: 13}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: TestStreet/Houses/House_06
+    Position: {x: 12, y: 2.3, z: 13}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: TestStreet/Houses/House_07
+    Position: {x: 20, y: 2.3, z: 13}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  - Path: TestStreet/Houses/House_08
+    Position: {x: 28, y: 2.3, z: 13}
+    EulerAngles: {x: -0, y: 0, z: 0}
+  Notes: 'Captured from the scene by Garbage Day > Layout > Capture From Scene.
+
+    Applied
+    automatically at the end of Build Everything.'

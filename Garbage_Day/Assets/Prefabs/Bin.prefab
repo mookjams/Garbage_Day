@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 2038534011065835315}
   - component: {fileID: 997817377472694961}
   m_Layer: 0
-  m_Name: Contents
+  m_Name: FullVisual
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -191,7 +191,7 @@ GameObject:
   - component: {fileID: 8162442598880323762}
   - component: {fileID: 7371808832184441802}
   m_Layer: 0
-  m_Name: TrashHolder
+  m_Name: RubbishSpawner
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -224,12 +224,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7a8361a6ee45db141a123f2031c4dd80, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GarbageDay.Bins.BinContents
-  bin: {fileID: 3590860886579926302}
-  stowRoot: {fileID: 8162442598880323762}
-  pieceCount: 12
+  owner: {fileID: 3590860886579926302}
+  spawnRoot: {fileID: 8162442598880323762}
+  pieceCount: 24
+  piecePrefabs: []
+  shapes: 000000000100000002000000
+  prefabScaleRange: {x: 0.85, y: 1.15}
+  overridePrefabMaterial: 0
   minPieceSize: 0.09
   maxPieceSize: 0.17
   pieceMass: 0.6
+  squashRange: {x: 0.55, y: 1.1}
+  flatThickness: 0.28
   spillOnKnockOver: 1
   spillOnEmptied: 0
   releaseImpulse: 0.7
@@ -371,7 +377,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2752644384818438790}
   m_Layer: 0
-  m_Name: Visual
+  m_Name: Model
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -500,7 +506,7 @@ MonoBehaviour:
   grabPrompt: Grab
   dropPrompt: Drop
   startState: 0
-  contentsVisual: {fileID: 8557538318403691961}
+  fullVisual: {fileID: 8557538318403691961}
   mass: 22
   emptyMass: 9
   knockOverAngle: 55
