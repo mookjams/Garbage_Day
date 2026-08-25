@@ -133,7 +133,11 @@ namespace GarbageDay.EditorTools
                 // Near the end, so it overrides the positions baked into the setup
                 // scripts rather than being overwritten by them. Silent if you've never
                 // captured a layout - a first build has nothing to restore.
-                Step(24, "Restore saved layout",    GarbageDayLayoutTools.ApplyIfCaptured);
+                // Before the layout restore only because it edits the bag PREFAB, and
+                // doing prefab work after positioning instances is asking for overrides.
+                Step(24, "Flies on trash bags",     GarbageDayFlySetup.AddFlies);
+
+                Step(25, "Restore saved layout",    GarbageDayLayoutTools.ApplyIfCaptured);
 
                 // Dead last, whatever its menu number says, for two reasons. The prefab
                 // is a snapshot, so every component the player will ever have must
@@ -142,9 +146,9 @@ namespace GarbageDay.EditorTools
                 // saving before that would bake the old value into the prefab, and the
                 // networked players spawned from it at Stage 10 would all fight the pause
                 // menu for the Escape key.
-                Step(25, "Save player prefab",      GarbageDayStage10Prep.SavePlayerPrefab);
+                Step(26, "Save player prefab",      GarbageDayStage10Prep.SavePlayerPrefab);
 
-                Step(26, "Save Street_Test again",  () => SaveOpenScene(GameScenePath));
+                Step(27, "Save Street_Test again",  () => SaveOpenScene(GameScenePath));
             }
             finally
             {
@@ -306,7 +310,7 @@ namespace GarbageDay.EditorTools
         private static void Step(int index, string label, Action action)
         {
             EditorUtility.DisplayProgressBar("Building Garbage Day",
-                $"{index:00}  {label}", index / 26f);
+                $"{index:00}  {label}", index / 27f);
 
             try
             {
