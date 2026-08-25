@@ -209,7 +209,14 @@ namespace GarbageDay.EditorTools
 
         private static (string, bool, string) Count<T>(string label, int expected) where T : Component
         {
-            int n = Object.FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length;
+            // Fully qualified on purpose. This file imports System (for Action), which
+            // brings System.Object into scope alongside UnityEngine.Object and makes a
+            // bare 'Object' ambiguous - CS0104. Every other setup script gets away with
+            // the short form only because none of them import System.
+            int n = UnityEngine.Object
+                .FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Length;
+
             return (label, n >= expected, $"{n} of {expected}");
         }
 
