@@ -61,17 +61,17 @@ namespace GarbageDay.Bins
         private void OnEnable()
         {
             if (bin == null) return;
-            bin.Emptied += HandleEmptied;
-            bin.Refilled += HandleRefilled;
-            bin.KnockedOver += HandleKnockedOver;
+            bin.Delivered += HandleEmptied;
+            bin.Restored += HandleRefilled;
+            bin.Spilled += HandleKnockedOver;
         }
 
         private void OnDisable()
         {
             if (bin == null) return;
-            bin.Emptied -= HandleEmptied;
-            bin.Refilled -= HandleRefilled;
-            bin.KnockedOver -= HandleKnockedOver;
+            bin.Delivered -= HandleEmptied;
+            bin.Restored -= HandleRefilled;
+            bin.Spilled -= HandleKnockedOver;
         }
 
         private void Update()
@@ -102,20 +102,20 @@ namespace GarbageDay.Bins
             if (pivot != null) pivot.localRotation = Quaternion.Euler(_currentAngle, 0f, 0f);
         }
 
-        private void HandleEmptied(GarbageBin _)
+        private void HandleEmptied(Collect.Collectable _)
         {
             _targetAngle = openAngle;
             _closeAtTime = Time.time + holdOpenTime;
         }
 
-        private void HandleKnockedOver(GarbageBin _)
+        private void HandleKnockedOver(Collect.Collectable _)
         {
             // No close timer - Update holds it open for as long as the bin is down.
             _targetAngle = openAngle;
             _closeAtTime = -1f;
         }
 
-        private void HandleRefilled(GarbageBin _)
+        private void HandleRefilled(Collect.Collectable _)
         {
             _targetAngle = 0f;
             _closeAtTime = -1f;

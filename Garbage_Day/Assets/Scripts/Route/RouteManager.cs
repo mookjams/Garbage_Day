@@ -2,13 +2,21 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using GarbageDay.Bins;
+using GarbageDay.Collect;
 
 namespace GarbageDay.Route
 {
     /// <summary>
     /// Tracks how much of the street has been collected.
     ///
+    /// Tracks bins and bags together. Neither type is named anywhere below - the route
+    /// asks the shared Collectable contract whether a thing has been delivered and
+    /// whether it still needs putting back, which is what let bags arrive without this
+    /// file growing a single branch.
+    ///
     /// A bin counts only once it has been BOTH emptied AND returned to its kerbside slot.
+    /// A bag counts the moment it goes into the truck, because there is no empty bag left
+    /// to return - that falls out of NeedsReturn, not out of a special case.
     /// Emptying alone isn't the job - step 8 of the loop is "players return bins", and if
     /// the counter ticked on emptying, returning would be unrewarded busywork that
     /// players would correctly learn to skip.
@@ -27,19 +35,26 @@ namespace GarbageDay.Route
     public class RouteManager : MonoBehaviour
     {
         [Header("Bins")]
-        [Tooltip("Find every bin in the scene automatically at startup. Default ON.\n\n" +
-                 "Only bins that START full count toward the route - a bin left empty in " +
-                 "the scene is scenery, not work. That's also how you'd stage a shorter " +
-                 "test round without deleting bins.")]
+        [Tooltip("Find every bin AND bag in the scene automatically at startup. " +
+                 "Default ON.\n\n" +
+                 "Only things that start as work count toward the route - an already-empty " +
+                 "bin or an already-collected bag is scenery. That's also how you'd stage " +
+                 "a shorter test round without deleting anything.")]
         [SerializeField] private bool autoFindBins = true;
 
-        [Tooltip("The bins making up this route. Filled automatically when Auto Find Bins " +
-                 "is on. Editing at runtime won't re-subscribe.")]
-        [SerializeField] private List<GarbageBin> requiredBins = new List<GarbageBin>();
+        [Tooltip("Everything making up this route - bins and bags together. Filled " +
+                 "automatically when Auto Find Bins is on. Editing at runtime won't " +
+                 "re-subscribe.\n\n" +
+                 "One list rather than one per type, because the route doesn't care what " +
+                 "a thing is - only whether it's been delivered and whether it still " +
+                 "needs putting back.")]
+        [SerializeField] private List<Collectable> requiredBins = new List<Collectable>();
 
         [Header("Rules")]
         [Tooltip("Require bins to be returned to their kerbside slot, not just emptied. " +
                  "Default ON.\n\n" +
+                 "Bags ignore this entirely - the whole bag goes into the truck, so there " +
+                 "is nothing left to return.\n\n" +
                  "ON  = a bin counts only once emptied AND back in its marker. Makes the " +
                  "return trip part of the job.\n" +
                  "OFF = counts the moment it's emptied, and the walk back is optional.\n\n" +
@@ -52,12 +67,12 @@ namespace GarbageDay.Route
                  "Default ON.")]
         [SerializeField] private bool logProgress = true;
 
-        // A set, not a counter, so a bin can never be counted twice. GarbageBin.TryEmpty
-        // already guarantees one Emptied event per bin, but the route total is the number
+        // A set, not a counter, so nothing can be counted twice. Collectable.TryDeliver
+        // already guarantees one Delivered event each, but the route total is the number
         // players will argue about - worth being certain in two independent places.
-        private readonly HashSet<GarbageBin> _collected = new HashSet<GarbageBin>();
-        private readonly Dictionary<GarbageBin, BinHomeMarker> _markers =
-            new Dictionary<GarbageBin, BinHomeMarker>();
+        private readonly HashSet<Collectable> _collected = new HashSet<Collectable>();
+        private readonly Dictionary<Collectable, BinHomeMarker> _markers =
+            new Dictionary<Collectable, BinHomeMarker>();
 
         /// <summary>Bins emptied AND returned.</summary>
         public int Collected => _collected.Count;
@@ -82,11 +97,11 @@ namespace GarbageDay.Route
 
             MapMarkersToBins();
 
-            foreach (GarbageBin bin in requiredBins)
+            foreach (Collectable bin in requiredBins)
             {
                 if (bin == null) continue;
 
-                bin.Emptied += HandleBinEmptied;
+                bin.Delivered += HandleBinEmptied;
 
                 if (_markers.TryGetValue(bin, out BinHomeMarker marker) && marker != null)
                     marker.HomeStateChanged += HandleHomeStateChanged;
@@ -101,11 +116,11 @@ namespace GarbageDay.Route
 
         private void OnDestroy()
         {
-            foreach (GarbageBin bin in requiredBins)
+            foreach (Collectable bin in requiredBins)
             {
                 if (bin == null) continue;
 
-                bin.Emptied -= HandleBinEmptied;
+                bin.Delivered -= HandleBinEmptied;
 
                 if (_markers.TryGetValue(bin, out BinHomeMarker marker) && marker != null)
                     marker.HomeStateChanged -= HandleHomeStateChanged;
@@ -116,12 +131,12 @@ namespace GarbageDay.Route
         {
             requiredBins.Clear();
 
-            GarbageBin[] all = FindObjectsByType<GarbageBin>(
+            Collectable[] all = FindObjectsByType<Collectable>(
                 FindObjectsInactive.Include, FindObjectsSortMode.None);
 
-            foreach (GarbageBin bin in all)
+            foreach (Collectable bin in all)
             {
-                if (bin != null && bin.IsFull) requiredBins.Add(bin);
+                if (bin != null && bin.StartsAsWork) requiredBins.Add(bin);
             }
 
             // Sorted so the list reads in street order in the Inspector.
@@ -142,7 +157,7 @@ namespace GarbageDay.Route
             }
         }
 
-        private void HandleBinEmptied(GarbageBin bin) => Evaluate();
+        private void HandleBinEmptied(Collectable bin) => Evaluate();
 
         private void HandleHomeStateChanged(BinHomeMarker marker) => Evaluate();
 
@@ -159,12 +174,12 @@ namespace GarbageDay.Route
             int awaiting = 0;
             bool changed = false;
 
-            foreach (GarbageBin bin in requiredBins)
+            foreach (Collectable bin in requiredBins)
             {
                 if (bin == null) continue;
                 if (_collected.Contains(bin)) continue;
 
-                if (!bin.IsEmpty) continue;
+                if (!bin.IsDelivered) continue;
 
                 if (IsBackInSlot(bin))
                 {
@@ -173,7 +188,7 @@ namespace GarbageDay.Route
                         changed = true;
                         if (logProgress)
                             Debug.Log($"[Route] {_collected.Count} / {Required} - " +
-                                      $"'{bin.name}' emptied and returned.", bin);
+                                      $"'{bin.name}' collected.", bin);
                     }
                 }
                 else
@@ -200,8 +215,13 @@ namespace GarbageDay.Route
             }
         }
 
-        private bool IsBackInSlot(GarbageBin bin)
+        private bool IsBackInSlot(Collectable bin)
         {
+            // A bag is gone the moment it's collected - there is no empty bag to put
+            // back. Asking the shared contract rather than testing the type is what
+            // keeps this method from needing to know bags exist.
+            if (!bin.NeedsReturn) return true;
+
             if (!requireReturnToSlot) return true;
 
             // No marker means nothing to return to. Counting on emptying alone is the
@@ -223,9 +243,9 @@ namespace GarbageDay.Route
             IsComplete = false;
             AwaitingReturn = 0;
 
-            foreach (GarbageBin bin in requiredBins)
+            foreach (Collectable bin in requiredBins)
             {
-                if (bin != null) bin.Refill();
+                if (bin != null) bin.ResetForRoute();
             }
 
             if (logProgress) Debug.Log($"[Route] Reset. 0 / {Required}", this);

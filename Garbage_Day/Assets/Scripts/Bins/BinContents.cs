@@ -1,4 +1,5 @@
 using UnityEngine;
+using GarbageDay.Collect;
 
 namespace GarbageDay.Bins
 {
@@ -14,9 +15,12 @@ namespace GarbageDay.Bins
     public class BinContents : MonoBehaviour
     {
         [Header("Setup")]
-        [Tooltip("The bin this belongs to. Auto-assigned to the GarbageBin on this object " +
-                 "or its parents.")]
-        [SerializeField] private GarbageBin bin;
+        [Tooltip("What this rubbish lives inside. Auto-assigned to the bin or bag on " +
+                 "this object or its parents.\n\n" +
+                 "Typed as Collectable rather than GarbageBin, so the same component " +
+                 "fills a trash bag as well. It listens for Spilled and Delivered, and " +
+                 "neither of those cares what it's inside.")]
+        [SerializeField] private Collectable bin;
 
         [Tooltip("Empty transform the pieces are parked under while stowed. Auto-assigned " +
                  "to the TrashHolder child.")]
@@ -118,7 +122,7 @@ namespace GarbageDay.Bins
 
         private void Awake()
         {
-            if (bin == null) bin = GetComponentInParent<GarbageBin>();
+            if (bin == null) bin = GetComponentInParent<Collectable>();
             if (stowRoot == null) stowRoot = transform;
 
             BuildPieces();
@@ -127,24 +131,24 @@ namespace GarbageDay.Bins
         private void OnEnable()
         {
             if (bin == null) return;
-            bin.Emptied += HandleEmptied;
-            bin.Refilled += HandleRefilled;
-            bin.KnockedOver += HandleKnockedOver;
+            bin.Delivered += HandleEmptied;
+            bin.Restored += HandleRefilled;
+            bin.Spilled += HandleKnockedOver;
         }
 
         private void OnDisable()
         {
             if (bin == null) return;
-            bin.Emptied -= HandleEmptied;
-            bin.Refilled -= HandleRefilled;
-            bin.KnockedOver -= HandleKnockedOver;
+            bin.Delivered -= HandleEmptied;
+            bin.Restored -= HandleRefilled;
+            bin.Spilled -= HandleKnockedOver;
         }
 
         private void Start()
         {
             // Match whatever state the bin actually starts in - a bin set to Empty in the
             // inspector shouldn't be visibly full of rubbish.
-            if (bin != null && bin.IsEmpty) HideAll();
+            if (bin != null && bin.IsDelivered) HideAll();
         }
 
         private void Update()
@@ -214,12 +218,12 @@ namespace GarbageDay.Bins
             }
         }
 
-        private void HandleEmptied(GarbageBin _)
+        private void HandleEmptied(Collectable _)
         {
             if (spillOnEmptied) BeginSpill();
         }
 
-        private void HandleKnockedOver(GarbageBin _)
+        private void HandleKnockedOver(Collectable _)
         {
             if (spillOnKnockOver) BeginSpill();
         }
@@ -247,7 +251,7 @@ namespace GarbageDay.Bins
             return false;
         }
 
-        private void HandleRefilled(GarbageBin _)
+        private void HandleRefilled(Collectable _)
         {
             _releaseStartTime = -1f;
             _releasedCount = 0;

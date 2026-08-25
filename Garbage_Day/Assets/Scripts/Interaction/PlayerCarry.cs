@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using GarbageDay.Bins;
+using GarbageDay.Collect;
 using GarbageDay.Player;
 
 namespace GarbageDay.Interaction
@@ -256,8 +257,8 @@ namespace GarbageDay.Interaction
         private float _charge;
         private float _pickupUntil = -1f;
 
-        /// <summary>The bin currently held, or null.</summary>
-        public GarbageBin Held { get; private set; }
+        /// <summary>What's currently held - a bin, a bag - or null.</summary>
+        public Collectable Held { get; private set; }
 
         /// <summary>
         /// How far a bin's grip can be from the hold point and still be grabbable.
@@ -288,7 +289,7 @@ namespace GarbageDay.Interaction
         /// the gap in about 0.18s and the error never grows on the way, so it can't trip
         /// the Drop Distance check that ApplyFollowForce runs every physics step.
         /// </summary>
-        public bool CanReach(GarbageBin bin)
+        public bool CanReach(Collectable bin)
         {
             if (bin == null) return false;
 
@@ -311,7 +312,7 @@ namespace GarbageDay.Interaction
         public bool IsCharging => _charge > 0f && Held != null;
 
         /// <summary>Raised when a bin is launched, with the bin and its charge 0-1.</summary>
-        public event Action<GarbageBin, float> BinThrown;
+        public event Action<Collectable, float> BinThrown;
 
         /// <summary>Where a throw would go right now. Camera forward, lofted.</summary>
         public Vector3 ThrowDirection => GetThrowDirection();
@@ -448,7 +449,7 @@ namespace GarbageDay.Interaction
 
         private void Throw(float charge)
         {
-            GarbageBin bin = Held;
+            Collectable bin = Held;
             Rigidbody body = bin.Body;
             if (body == null) { ResetCharge(); return; }
 
@@ -550,7 +551,7 @@ namespace GarbageDay.Interaction
 
             if (!lifting && positionError.sqrMagnitude > dropDistance * dropDistance)
             {
-                GarbageBin dropped = Held;
+                Collectable dropped = Held;
                 ClearHold();
                 ResetCharge();
                 if (logCarryEvents)
@@ -658,11 +659,11 @@ namespace GarbageDay.Interaction
 
         // --- Grab / release ---------------------------------------------------
 
-        public void Grab(GarbageBin bin)
+        public void Grab(Collectable bin)
         {
             if (bin == null || Held != null || bin.IsHeld) return;
 
-            // Backstop. GarbageBin.CanInteract runs this same test to decide whether to
+            // Backstop. Collectable.CanInteract runs this same test to decide whether to
             // show the prompt, so in normal play it never fires - but Grab is public, and
             // a scripted or networked caller at Stage 11 shouldn't be able to yank a bin
             // across the street only for the spring to drop it a frame later.
@@ -702,7 +703,7 @@ namespace GarbageDay.Interaction
         {
             if (Held == null) return;
 
-            GarbageBin bin = Held;
+            Collectable bin = Held;
             ClearHold();
             ResetCharge();
 

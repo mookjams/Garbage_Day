@@ -81,10 +81,11 @@ namespace GarbageDay.Bins
         {
             // GetComponentInParent because the collider sits on the bin root, but a model
             // swap could easily put colliders on children instead.
-            var bin = other.GetComponentInParent<GarbageBin>();
+            var bin = other.GetComponentInParent<Collect.Collectable>();
             if (bin == null) return;
 
-            bool emptied = bin.TryEmpty();
+            // TryDeliver rather than TryEmpty, so the zone works on bags too.
+            bool emptied = bin.TryDeliver();
 
             if (logResults)
             {

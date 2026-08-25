@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using GarbageDay.Collect;
 
 namespace GarbageDay.Bins
 {
@@ -23,7 +24,7 @@ namespace GarbageDay.Bins
         [Tooltip("The bin that belongs in this slot. Auto-assigned by the setup menu.\n\n" +
                  "One marker per bin - they're paired, not pooled, so a bin returned to " +
                  "the wrong slot correctly reads as still missing.")]
-        [SerializeField] private GarbageBin bin;
+        [SerializeField] private Collectable bin;
 
         [Header("Detection")]
         [Tooltip("How close the bin must be to count as home, in metres. Default 0.7.\n\n" +
@@ -75,7 +76,7 @@ namespace GarbageDay.Bins
         public event Action<BinHomeMarker> HomeStateChanged;
 
         /// <summary>The bin this slot belongs to. Null if never assigned.</summary>
-        public GarbageBin Bin => bin;
+        public Collectable Bin => bin;
 
         private void Awake()
         {
