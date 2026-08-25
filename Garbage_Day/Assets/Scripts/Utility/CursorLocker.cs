@@ -21,6 +21,15 @@ namespace GarbageDay.Utility
                  "from the first frame.")]
         [SerializeField] private bool lockOnStart = true;
 
+        [Tooltip("Escape releases the cursor. Default ON.\n\n" +
+                 "Turn OFF when a pause menu owns Escape - setup step 18 does this for you. " +
+                 "Left ON alongside a pause menu, both components answer the same key on the " +
+                 "same frame and the cursor ends up in whichever state ran last.\n\n" +
+                 "You lose nothing by turning it off once a pause menu exists: pausing frees " +
+                 "the cursor, resuming takes it back, and that's a better gesture anyway " +
+                 "because it stops the world at the same time.")]
+        [SerializeField] private bool releaseOnEscape = true;
+
         private void Start()
         {
             if (lockOnStart) SetLocked(true);
@@ -28,10 +37,13 @@ namespace GarbageDay.Utility
 
         private void Update()
         {
-            Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            if (releaseOnEscape)
             {
-                SetLocked(false);
+                Keyboard keyboard = Keyboard.current;
+                if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+                {
+                    SetLocked(false);
+                }
             }
 
             Mouse mouse = Mouse.current;
