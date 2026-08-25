@@ -62,6 +62,8 @@ namespace GarbageDay.EditorTools
                 "    Assets/Scenes/MainMenu.unity\n\n" +
                 "Any hand-tweaked Inspector values in those scenes are lost - only what " +
                 "the setup scripts set is rebuilt.\n\n" +
+                "POSITIONS ARE KEPT if you've run Layout > Capture From Scene. Do that " +
+                "first if you've moved anything.\n\n" +
                 "You'll be asked to save the current scene first.",
                 "Build it", "Cancel");
 
@@ -128,6 +130,11 @@ namespace GarbageDay.EditorTools
 
                 Step(23, "Pause menu",              GarbageDayMenuSetup.AddPauseMenu);
 
+                // Near the end, so it overrides the positions baked into the setup
+                // scripts rather than being overwritten by them. Silent if you've never
+                // captured a layout - a first build has nothing to restore.
+                Step(24, "Restore saved layout",    GarbageDayLayoutTools.ApplyIfCaptured);
+
                 // Dead last, whatever its menu number says, for two reasons. The prefab
                 // is a snapshot, so every component the player will ever have must
                 // already be on it - the charge meter and arc preview from earlier. And
@@ -135,9 +142,9 @@ namespace GarbageDay.EditorTools
                 // saving before that would bake the old value into the prefab, and the
                 // networked players spawned from it at Stage 10 would all fight the pause
                 // menu for the Escape key.
-                Step(24, "Save player prefab",      GarbageDayStage10Prep.SavePlayerPrefab);
+                Step(25, "Save player prefab",      GarbageDayStage10Prep.SavePlayerPrefab);
 
-                Step(25, "Save Street_Test again",  () => SaveOpenScene(GameScenePath));
+                Step(26, "Save Street_Test again",  () => SaveOpenScene(GameScenePath));
             }
             finally
             {
@@ -299,7 +306,7 @@ namespace GarbageDay.EditorTools
         private static void Step(int index, string label, Action action)
         {
             EditorUtility.DisplayProgressBar("Building Garbage Day",
-                $"{index:00}  {label}", index / 25f);
+                $"{index:00}  {label}", index / 26f);
 
             try
             {
